@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { getCatalogMiners, evaluateMinerSnapshotProfitability } from '@/lib/catalog';
+import { reportError } from '@/lib/error-reporting';
 
 const AlertSubscriptionSchema = z.object({
   email: z.string().email(),
@@ -79,7 +80,10 @@ export const POST: APIRoute = async ({ request }) => {
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch {
+  } catch (err) {
+    reportError(err instanceof Error ? err : new Error(String(err)), {
+      source: 'POST /api/alerts',
+    });
     return new Response(
       JSON.stringify({
         ok: false,

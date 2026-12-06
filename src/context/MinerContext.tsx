@@ -139,7 +139,8 @@ export const MinerProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     try {
       const saved = localStorage.getItem('mining-hub-portfolio');
       return saved ? JSON.parse(saved) : [];
-    } catch {
+    } catch (err) {
+      console.error('[MinerContext] Failed reading portfolio from localStorage:', err);
       return [];
     }
   });
@@ -159,8 +160,8 @@ export const MinerProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         if (!cancelled && supabaseMiners.length > 0) {
           setMiners(supabaseMiners);
         }
-      } catch {
-        // Fallback to local static miners data
+      } catch (err) {
+        console.error('[MinerContext] Failed loading miners from Supabase:', err);
       }
     };
 

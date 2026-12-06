@@ -102,7 +102,9 @@ const isScamActive = cleanPath.startsWith('/scam-protection');
           } else {
             document.documentElement.classList.remove('dark');
           }
-        } catch (e) {}
+        } catch (e) {
+          console.error('[BaseLayout] Failed reading theme from localStorage:', e);
+        }
       })();
     </script>
 

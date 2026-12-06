@@ -38,7 +38,8 @@ export function readStoredGlobalParams(
     const currency: Currency =
       parsed.currency === 'EUR' || parsed.currency === 'USD' ? parsed.currency : fallbackCurrency;
     return { electricityCost, currency };
-  } catch {
+  } catch (err) {
+    console.error('[GlobalParamBar] Failed reading stored params from localStorage:', err);
     return { electricityCost: fallbackElec, currency: fallbackCurrency };
   }
 }
@@ -64,8 +65,8 @@ const GlobalParamBar: React.FC<GlobalParamBarProps> = ({
       const isDark =
         savedTheme === 'dark' || document.documentElement.classList.contains('dark');
       setThemeMode(isDark ? 'dark' : 'light');
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error('[GlobalParamBar] Failed reading theme from localStorage:', err);
     }
   }, [defaultElectricityCost, defaultCurrency]);
 
@@ -76,8 +77,8 @@ const GlobalParamBar: React.FC<GlobalParamBarProps> = ({
     };
     try {
       window.localStorage.setItem(GLOBAL_PARAMS_STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // ignore storage errors
+    } catch (err) {
+      console.error('[GlobalParamBar] Failed writing params to localStorage:', err);
     }
     window.dispatchEvent(
       new CustomEvent<GlobalParamsPayload>(GLOBAL_PARAMS_EVENT, { detail: payload })
@@ -106,8 +107,8 @@ const GlobalParamBar: React.FC<GlobalParamBarProps> = ({
     }
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, nextMode);
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error('[GlobalParamBar] Failed saving theme to localStorage:', err);
     }
   };
 

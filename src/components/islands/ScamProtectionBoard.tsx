@@ -266,8 +266,8 @@ const ScamProtectionBoard: React.FC<ScamProtectionBoardProps> = ({
           setReports([...parsed, ...INITIAL_COMMUNITY_REPORTS]);
         }
       }
-    } catch {
-      // ignore storage errors
+    } catch (err) {
+      console.error('[ScamProtectionBoard] Failed reading reports from localStorage:', err);
     }
   }, []);
 
@@ -347,8 +347,8 @@ const ScamProtectionBoard: React.FC<ScamProtectionBoardProps> = ({
     try {
       const userOnly = nextReports.filter((r) => r.id.startsWith('user-rep-'));
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(userOnly));
-    } catch {
-      // ignore storage errors
+    } catch (err) {
+      console.error('[ScamProtectionBoard] Failed saving report to localStorage:', err);
     }
 
     setFormTarget('');

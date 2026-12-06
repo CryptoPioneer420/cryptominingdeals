@@ -71,8 +71,8 @@ const ProfitAlertModal: React.FC<ProfitAlertModalProps> = ({
           setSavedAlerts(parsed);
         }
       }
-    } catch {
-      // ignore storage errors
+    } catch (err) {
+      console.error('[ProfitAlertModal] Failed reading alerts from localStorage:', err);
     }
   }, []);
 
@@ -103,8 +103,8 @@ const ProfitAlertModal: React.FC<ProfitAlertModalProps> = ({
     setSavedAlerts(next);
     try {
       window.localStorage.setItem(ALERT_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error('[ProfitAlertModal] Failed updating alerts in localStorage after delete:', err);
     }
   };
 
@@ -140,8 +140,8 @@ const ProfitAlertModal: React.FC<ProfitAlertModalProps> = ({
           currentNetUsdPerDay = data.evaluations[0].currentNetUsdPerDay;
         }
       }
-    } catch {
-      // fallback to local calculation
+    } catch (err) {
+      console.error('[ProfitAlertModal] Failed calling /api/alerts, using local fallback:', err);
     }
 
     const newAlert: SavedProfitAlert = {
@@ -164,8 +164,8 @@ const ProfitAlertModal: React.FC<ProfitAlertModalProps> = ({
 
     try {
       window.localStorage.setItem(ALERT_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error('[ProfitAlertModal] Failed saving alert to localStorage:', err);
     }
   };
 

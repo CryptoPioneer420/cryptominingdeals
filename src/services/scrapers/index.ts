@@ -53,7 +53,8 @@ export function formatAsiaNicosiaTimestamp(date: Date = new Date()): string {
       hour12: false,
     });
     return `${formatter.format(date)} Asia/Nicosia`;
-  } catch {
+  } catch (err) {
+    console.error('[scrapers] Failed formatting Asia/Nicosia timestamp:', err);
     return `${date.toISOString()} Asia/Nicosia`;
   }
 }
@@ -77,7 +78,8 @@ export function assertBtMinersUrlRobotsCompliant(targetUrl: string): {
       };
     }
     return { compliant: true };
-  } catch {
+  } catch (err) {
+    console.error('[scrapers] Invalid URL in assertBtMinersUrlRobotsCompliant:', targetUrl, err);
     return { compliant: false, reason: `Invalid URL: ${targetUrl}` };
   }
 }
@@ -219,7 +221,8 @@ export function parseBtMinersStoreApiResponse(params: {
       responseSha256,
       offers,
     };
-  } catch {
+  } catch (err) {
+    console.error('[scrapers] Failed parsing BT-Miners Store API JSON:', err);
     return {
       url,
       fetchedAtAsiaNicosia: formatAsiaNicosiaTimestamp(fetchedAt),

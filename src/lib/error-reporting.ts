@@ -52,7 +52,15 @@ export function reportError(error: Error, context: ErrorContext = {}): void {
   });
 
   // In development, also log the full stack trace
-  if (process.env.NODE_ENV === 'development' && report.stack) {
+  const isDev = (() => {
+    try {
+      return Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+    } catch {
+      return false;
+    }
+  })();
+
+  if (isDev && report.stack) {
     console.error('[Stack Trace]', report.stack);
     if (report.context.componentStack) {
       console.error('[Component Stack]', report.context.componentStack);
