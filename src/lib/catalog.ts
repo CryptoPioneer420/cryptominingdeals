@@ -105,6 +105,7 @@ function mapAlgoToF04(rawAlgo: string): F04Algorithm {
   const lower = (rawAlgo || '').trim().toLowerCase();
   if (lower === 'sha-256') return 'SHA-256';
   if (lower === 'scrypt') return 'Scrypt';
+  if (lower === 'equihash') return 'Equihash';
   return 'other';
 }
 
@@ -114,6 +115,9 @@ function mapUnitToF04(rawUnit: string): F04HashrateUnit | undefined {
   if (lower === 'th/s') return 'TH/s';
   if (lower === 'gh/s') return 'GH/s';
   if (lower === 'mh/s') return 'MH/s';
+  if (lower === 'sol/s') return 'Sol/s';
+  if (lower === 'ksol/s') return 'kSol/s';
+  if (lower === 'msol/s') return 'MSol/s';
   return undefined;
 }
 
@@ -190,7 +194,8 @@ function buildF04Candidate(raw: DbMinerRecord, infra?: CoolingInfraSpec): Record
 
   if (f04Unit) {
     candidate.hashrate_unit = f04Unit;
-    candidate.efficiency_unit = f04Algo === 'Scrypt' ? 'J/GH' : 'J/TH';
+    candidate.efficiency_unit =
+      f04Algo === 'Scrypt' ? 'J/GH' : f04Algo === 'Equihash' ? 'J/kSol' : 'J/TH';
   }
   if (raw.source_url && raw.source_url.startsWith('http')) {
     candidate.source_urls = [raw.source_url];
@@ -481,6 +486,11 @@ interface DbOracleSnapshotRow {
   doge_block_reward: number | null;
   doge_block_height: number | null;
   doge_block_hash: string | null;
+  zec_price_usd: number | null;
+  zec_difficulty: number | null;
+  zec_block_reward: number | null;
+  zec_block_height: number | null;
+  zec_nethash: number | null;
   fx_rates: Partial<Record<Currency, number>> | null;
   fx_source: string | null;
   fx_updated_at: string | null;
@@ -519,6 +529,11 @@ export async function getLatestOracleSnapshot(
       doge_block_reward,
       doge_block_height,
       doge_block_hash,
+      zec_price_usd,
+      zec_difficulty,
+      zec_block_reward,
+      zec_block_height,
+      zec_nethash,
       fx_rates,
       fx_source,
       fx_updated_at,
@@ -569,6 +584,14 @@ export async function getLatestOracleSnapshot(
       blockHeight: row.doge_block_height !== null ? Number(row.doge_block_height) : null,
       blockHash: row.doge_block_hash,
       source: 'blockcypher_bits+coingecko',
+    },
+    zec: {
+      priceUsd: row.zec_price_usd !== null ? Number(row.zec_price_usd) : null,
+      difficulty: row.zec_difficulty !== null ? Number(row.zec_difficulty) : null,
+      blockReward: row.zec_block_reward !== null ? Number(row.zec_block_reward) : null,
+      blockHeight: row.zec_block_height !== null ? Number(row.zec_block_height) : null,
+      nethash: row.zec_nethash !== null ? Number(row.zec_nethash) : null,
+      source: 'blockchair+2miners+coingecko+kraken',
     },
     fxRates: row.fx_rates ?? { USD: 1 },
     fxSource: row.fx_source,

@@ -336,7 +336,7 @@ const MinerList: React.FC<MinerListProps> = ({
           <span className="text-xs font-mono font-semibold text-slate-400 uppercase mr-2">
             {t('filterCoin')}:
           </span>
-          {['BTC', 'LTC', 'DOGE', 'ALEO', 'ALPH'].map((coin) => (
+          {['BTC', 'LTC', 'DOGE', 'ZEC', 'ALEO', 'ALPH'].map((coin) => (
             <button
               key={coin}
               onClick={() => toggleCoinFilter(coin)}

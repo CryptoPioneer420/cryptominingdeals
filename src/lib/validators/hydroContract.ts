@@ -11,9 +11,16 @@
  */
 
 export type F04CoolingType = 'air' | 'hydro' | 'immersion';
-export type F04Algorithm = 'SHA-256' | 'Scrypt' | 'other';
-export type F04HashrateUnit = 'H/s' | 'TH/s' | 'GH/s' | 'MH/s';
-export type F04EfficiencyUnit = 'J/TH' | 'J/GH' | string;
+export type F04Algorithm = 'SHA-256' | 'Scrypt' | 'Equihash' | 'other';
+export type F04HashrateUnit =
+  | 'H/s'
+  | 'TH/s'
+  | 'GH/s'
+  | 'MH/s'
+  | 'Sol/s'
+  | 'kSol/s'
+  | 'MSol/s';
+export type F04EfficiencyUnit = 'J/TH' | 'J/GH' | 'J/kSol' | string;
 
 export interface F04HardwareSpec {
   // Mode R (Required / Non-Nullable)
@@ -238,10 +245,11 @@ export function validateHydroContract(input: unknown): F04ValidationResult {
     raw.algorithm !== null &&
     raw.algorithm !== 'SHA-256' &&
     raw.algorithm !== 'Scrypt' &&
+    raw.algorithm !== 'Equihash' &&
     raw.algorithm !== 'other'
   ) {
     rejectionReasons.push(
-      `Mode O violation on 'algorithm': expected 'SHA-256' | 'Scrypt' | 'other', got ${JSON.stringify(raw.algorithm)}`
+      `Mode O violation on 'algorithm': expected 'SHA-256' | 'Scrypt' | 'Equihash' | 'other', got ${JSON.stringify(raw.algorithm)}`
     );
   }
 
@@ -251,10 +259,13 @@ export function validateHydroContract(input: unknown): F04ValidationResult {
     raw.hashrate_unit !== 'H/s' &&
     raw.hashrate_unit !== 'TH/s' &&
     raw.hashrate_unit !== 'GH/s' &&
-    raw.hashrate_unit !== 'MH/s'
+    raw.hashrate_unit !== 'MH/s' &&
+    raw.hashrate_unit !== 'Sol/s' &&
+    raw.hashrate_unit !== 'kSol/s' &&
+    raw.hashrate_unit !== 'MSol/s'
   ) {
     rejectionReasons.push(
-      `Mode O violation on 'hashrate_unit': expected 'H/s' | 'TH/s' | 'GH/s' | 'MH/s', got ${JSON.stringify(raw.hashrate_unit)}`
+      `Mode O violation on 'hashrate_unit': expected 'H/s' | 'TH/s' | 'GH/s' | 'MH/s' | 'Sol/s' | 'kSol/s' | 'MSol/s', got ${JSON.stringify(raw.hashrate_unit)}`
     );
   }
 
@@ -268,6 +279,10 @@ export function validateHydroContract(input: unknown): F04ValidationResult {
     } else if (raw.algorithm === 'Scrypt' && raw.efficiency_unit !== 'J/GH') {
       rejectionReasons.push(
         `Mode O violation on 'efficiency_unit': Scrypt requires 'J/GH', got '${raw.efficiency_unit}'.`
+      );
+    } else if (raw.algorithm === 'Equihash' && raw.efficiency_unit !== 'J/kSol') {
+      rejectionReasons.push(
+        `Mode O violation on 'efficiency_unit': Equihash requires 'J/kSol', got '${raw.efficiency_unit}'.`
       );
     }
   }

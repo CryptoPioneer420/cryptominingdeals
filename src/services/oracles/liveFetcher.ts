@@ -98,6 +98,25 @@ function getDogeBlockSubsidy(height: number | null): number | null {
 }
 
 /**
+ * Computes Zcash miner block subsidy after the 20% dev/grants/lockbox funding deduction (80% to miners).
+ * Standard post-Nov-2024 halving base at 75s target block interval = 1.5625 * 0.80 = 1.25 ZEC/block.
+ * When live block cadence is ~25s (3x faster blocks, e.g. blocks_24h ~3456), per-block miner subsidy scales
+ * proportionally to 1.25 / 3 = 0.41666667 ZEC/block so daily issuance remains ~1,440 ZEC/day.
+ */
+function getZecMinerBlockSubsidy(avgBlockTimeSec: number | null): number {
+  const fullMinerSubsidy75s = 1.25;
+  if (
+    typeof avgBlockTimeSec === 'number' &&
+    Number.isFinite(avgBlockTimeSec) &&
+    avgBlockTimeSec > 0 &&
+    avgBlockTimeSec < 45
+  ) {
+    return Number((fullMinerSubsidy75s / 3).toFixed(8));
+  }
+  return fullMinerSubsidy75s;
+}
+
+/**
  * Fetches live market prices, network difficulties, and ECB FX rates from
  * license-clean public APIs:
  * - CoinGecko (BTC/LTC/DOGE USD prices, requires attribution)
@@ -117,25 +136,40 @@ export async function fetchLiveOracleSnapshot(
     cgHeaders['x-cg-demo-api-key'] = env.COINGECKO_API_KEY.trim();
   }
 
-  const [cgRes, mp3dRes, mpHeightRes, mpHashRes, ltc3dRes, ltcHeightRes, dogeMainRes, fxRes] =
-    await Promise.all([
-      fetchJsonWithTimeout(
-        'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,litecoin,dogecoin&vs_currencies=usd&include_last_updated_at=true',
-        cgHeaders
-      ),
-      fetchJsonWithTimeout('https://mempool.space/api/v1/mining/hashrate/3d'),
-      fetchTextWithTimeout('https://mempool.space/api/blocks/tip/height'),
-      fetchTextWithTimeout('https://mempool.space/api/blocks/tip/hash'),
-      fetchJsonWithTimeout('https://litecoinspace.org/api/v1/mining/hashrate/3d'),
-      fetchTextWithTimeout('https://litecoinspace.org/api/blocks/tip/height'),
-      fetchJsonWithTimeout('https://api.blockcypher.com/v1/doge/main'),
-      fetchJsonWithTimeout('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP,CNY'),
-    ]);
+  const [
+    cgRes,
+    mp3dRes,
+    mpHeightRes,
+    mpHashRes,
+    ltc3dRes,
+    ltcHeightRes,
+    dogeMainRes,
+    fxRes,
+    krakenZecRes,
+    blockchairZecRes,
+    twoMinersZecRes,
+  ] = await Promise.all([
+    fetchJsonWithTimeout(
+      'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,litecoin,dogecoin,zcash&vs_currencies=usd&include_last_updated_at=true',
+      cgHeaders
+    ),
+    fetchJsonWithTimeout('https://mempool.space/api/v1/mining/hashrate/3d'),
+    fetchTextWithTimeout('https://mempool.space/api/blocks/tip/height'),
+    fetchTextWithTimeout('https://mempool.space/api/blocks/tip/hash'),
+    fetchJsonWithTimeout('https://litecoinspace.org/api/v1/mining/hashrate/3d'),
+    fetchTextWithTimeout('https://litecoinspace.org/api/blocks/tip/height'),
+    fetchJsonWithTimeout('https://api.blockcypher.com/v1/doge/main'),
+    fetchJsonWithTimeout('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP,CNY'),
+    fetchJsonWithTimeout('https://api.kraken.com/0/public/Ticker?pair=ZECUSD'),
+    fetchJsonWithTimeout('https://api.blockchair.com/zcash/stats'),
+    fetchJsonWithTimeout('https://zec.2miners.com/api/stats'),
+  ]);
 
   // 1. CoinGecko USD prices
   let btcPriceUsd: number | null = null;
   let ltcPriceUsd: number | null = null;
   let dogePriceUsd: number | null = null;
+  let cgZecPriceUsd: number | null = null;
   let cgUpdatedIso: string | null = null;
 
   if (cgRes.ok) {
@@ -149,10 +183,14 @@ export async function fetchLiveOracleSnapshot(
       if (typeof cg.dogecoin?.usd === 'number' && cg.dogecoin.usd > 0) {
         dogePriceUsd = cg.dogecoin.usd;
       }
+      if (typeof cg.zcash?.usd === 'number' && cg.zcash.usd > 0) {
+        cgZecPriceUsd = cg.zcash.usd;
+      }
       const maxTs = Math.max(
         cg.bitcoin?.last_updated_at ?? 0,
         cg.litecoin?.last_updated_at ?? 0,
-        cg.dogecoin?.last_updated_at ?? 0
+        cg.dogecoin?.last_updated_at ?? 0,
+        cg.zcash?.last_updated_at ?? 0
       );
       if (maxTs > 0) {
         cgUpdatedIso = new Date(maxTs * 1000).toISOString();
@@ -227,6 +265,127 @@ export async function fetchLiveOracleSnapshot(
   }
   const dogeBlockReward = getDogeBlockSubsidy(dogeBlockHeight);
 
+  // 4b. ZEC Price Cross-Check (CoinGecko + Kraken public ticker)
+  let krakenZecPriceUsd: number | null = null;
+  if (krakenZecRes.ok) {
+    try {
+      const kr = JSON.parse(krakenZecRes.rawBody) as {
+        error?: string[];
+        result?: { XZECZUSD?: { c?: [string, string] } };
+      };
+      const rawLast = kr.result?.XZECZUSD?.c?.[0];
+      const parsed = rawLast ? Number.parseFloat(rawLast) : NaN;
+      if (Number.isFinite(parsed) && parsed > 0) {
+        krakenZecPriceUsd = parsed;
+      }
+    } catch (err) {
+      console.error('[liveFetcher] Failed parsing Kraken ZECUSD response:', err);
+    }
+  }
+
+  let zecPriceUsd: number | null = null;
+  if (cgZecPriceUsd !== null && krakenZecPriceUsd !== null) {
+    const priceDev = Math.abs(cgZecPriceUsd - krakenZecPriceUsd) / krakenZecPriceUsd;
+    if (priceDev <= 0.05) {
+      zecPriceUsd = Number(((cgZecPriceUsd + krakenZecPriceUsd) / 2).toFixed(4));
+    } else {
+      console.error(
+        `[liveFetcher] ZEC price cross-check divergence ${(priceDev * 100).toFixed(2)}% > 5% (CG=${cgZecPriceUsd}, Kraken=${krakenZecPriceUsd})`
+      );
+    }
+  } else {
+    zecPriceUsd = krakenZecPriceUsd ?? cgZecPriceUsd;
+  }
+
+  // 4c. ZEC Network Cross-Check (Blockchair + 2Miners)
+  let bcZecDifficulty: number | null = null;
+  let bcZecHeight: number | null = null;
+  let bcZecBlockHash: string | null = null;
+  let bcZecAvgBlockTime: number | null = null;
+  if (blockchairZecRes.ok) {
+    try {
+      const bc = JSON.parse(blockchairZecRes.rawBody) as {
+        data?: {
+          difficulty?: number;
+          blocks?: number;
+          blocks_24h?: number;
+          best_block_height?: number;
+          best_block_hash?: string;
+        };
+      };
+      if (typeof bc.data?.difficulty === 'number' && bc.data.difficulty > 0) {
+        bcZecDifficulty = bc.data.difficulty;
+      }
+      if (typeof bc.data?.best_block_height === 'number' && bc.data.best_block_height > 0) {
+        bcZecHeight = bc.data.best_block_height;
+      } else if (typeof bc.data?.blocks === 'number' && bc.data.blocks > 0) {
+        bcZecHeight = bc.data.blocks;
+      }
+      if (typeof bc.data?.best_block_hash === 'string' && bc.data.best_block_hash) {
+        bcZecBlockHash = bc.data.best_block_hash;
+      }
+      if (typeof bc.data?.blocks_24h === 'number' && bc.data.blocks_24h > 0) {
+        bcZecAvgBlockTime = 86400 / bc.data.blocks_24h;
+      }
+    } catch (err) {
+      console.error('[liveFetcher] Failed parsing Blockchair ZEC stats:', err);
+    }
+  }
+
+  let tmZecDifficulty: number | null = null;
+  let tmZecHeight: number | null = null;
+  let tmZecNethash: number | null = null;
+  let tmZecAvgBlockTime: number | null = null;
+  if (twoMinersZecRes.ok) {
+    try {
+      const tm = JSON.parse(twoMinersZecRes.rawBody) as {
+        nodes?: Array<{
+          difficulty?: string | number;
+          height?: string | number;
+          networkhashps?: string | number;
+          avgBlockTime?: string | number;
+        }>;
+      };
+      const node = tm.nodes?.[0];
+      if (node) {
+        const diff = Number(node.difficulty);
+        if (Number.isFinite(diff) && diff > 0) tmZecDifficulty = diff;
+        const h = Number(node.height);
+        if (Number.isFinite(h) && h > 0) tmZecHeight = Math.round(h);
+        const nh = Number(node.networkhashps);
+        if (Number.isFinite(nh) && nh > 0) tmZecNethash = nh;
+        const bt = Number(node.avgBlockTime);
+        if (Number.isFinite(bt) && bt > 0) tmZecAvgBlockTime = bt;
+      }
+    } catch (err) {
+      console.error('[liveFetcher] Failed parsing 2Miners ZEC stats:', err);
+    }
+  }
+
+  let zecDifficulty: number | null = null;
+  if (bcZecDifficulty !== null && tmZecDifficulty !== null) {
+    const diffDev = Math.abs(bcZecDifficulty - tmZecDifficulty) / tmZecDifficulty;
+    if (diffDev <= 0.10) {
+      zecDifficulty = Number(((bcZecDifficulty + tmZecDifficulty) / 2).toFixed(4));
+    } else {
+      console.error(
+        `[liveFetcher] ZEC difficulty cross-check divergence ${(diffDev * 100).toFixed(2)}% > 10%`
+      );
+    }
+  } else {
+    zecDifficulty = bcZecDifficulty ?? tmZecDifficulty;
+  }
+
+  const zecBlockHeight = bcZecHeight ?? tmZecHeight;
+  const observedZecBlockTime = bcZecAvgBlockTime ?? tmZecAvgBlockTime;
+  const zecBlockReward =
+    zecDifficulty !== null ? getZecMinerBlockSubsidy(observedZecBlockTime) : null;
+  const zecNethash =
+    tmZecNethash ??
+    (zecDifficulty !== null && observedZecBlockTime !== null
+      ? (zecDifficulty * 8192) / observedZecBlockTime
+      : null);
+
   // 5. ECB Reference FX Rates via Frankfurter API
   const fxRates: LiveOracleSnapshot['fxRates'] = { USD: 1 };
   let fxUpdatedAtIso: string | null = null;
@@ -286,6 +445,15 @@ export async function fetchLiveOracleSnapshot(
       blockHash: dogeBlockHash,
       source: 'blockcypher_bits+coingecko',
     },
+    zec: {
+      priceUsd: zecPriceUsd,
+      difficulty: zecDifficulty,
+      blockReward: zecBlockReward,
+      blockHeight: zecBlockHeight,
+      blockHash: bcZecBlockHash,
+      nethash: zecNethash,
+      source: 'blockchair+2miners+coingecko+kraken',
+    },
     fxRates,
     fxSource: fxRes.ok ? 'frankfurter.dev (ECB)' : null,
     fxUpdatedAtIso,
@@ -340,6 +508,11 @@ export async function fetchAndPersistLiveOracleSnapshot(
     doge_block_reward: snapshot.doge.blockReward,
     doge_block_height: snapshot.doge.blockHeight,
     doge_block_hash: snapshot.doge.blockHash,
+    zec_price_usd: snapshot.zec?.priceUsd ?? null,
+    zec_difficulty: snapshot.zec?.difficulty ?? null,
+    zec_block_reward: snapshot.zec?.blockReward ?? null,
+    zec_block_height: snapshot.zec?.blockHeight ?? null,
+    zec_nethash: snapshot.zec?.nethash ?? null,
     fx_rates: snapshot.fxRates,
     fx_source: snapshot.fxSource,
     fx_updated_at: snapshot.fxUpdatedAtIso,
@@ -348,6 +521,8 @@ export async function fetchAndPersistLiveOracleSnapshot(
       btc: 'mempool.space',
       ltc: 'litecoinspace.org',
       doge: 'BlockCypher (nBits difficulty)',
+      zec_price: 'CoinGecko + Kraken public Ticker (cross-checked)',
+      zec_network: 'Blockchair /zcash/stats + 2Miners /api/stats (cross-checked)',
       fx: 'api.frankfurter.dev (ECB)',
     },
     payload: snapshot,

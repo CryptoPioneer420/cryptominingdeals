@@ -34,7 +34,7 @@ export interface InvestmentOptimizerProps {
   initialCurrency?: Currency;
 }
 
-type CoinFocusMode = 'auto' | 'BTC' | 'LTC_DOGE';
+type CoinFocusMode = 'auto' | 'BTC' | 'LTC_DOGE' | 'ZEC';
 
 interface EvaluatedCandidate {
   miner: Miner;
@@ -230,10 +230,12 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
         const algo = m.algorithm.toLowerCase();
         const isSha = algo === 'sha-256' || algo === 'sha256';
         const isScrypt = algo === 'scrypt';
-        if (!isSha && !isScrypt) return false;
+        const isEquihash = algo === 'equihash';
+        if (!isSha && !isScrypt && !isEquihash) return false;
 
         if (coinFocus === 'BTC' && !isSha) return false;
         if (coinFocus === 'LTC_DOGE' && !isScrypt) return false;
+        if (coinFocus === 'ZEC' && !isEquihash) return false;
         if (coolingFilter !== 'all' && m.cooling !== coolingFilter) return false;
 
         return m.hashrate > 0 && m.power > 0;
@@ -442,6 +444,11 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                     id: 'LTC_DOGE',
                     de: 'Ł+Ð Litecoin + Dogecoin (Scrypt)',
                     en: 'Ł+Ð Litecoin + Dogecoin (Scrypt)',
+                  },
+                  {
+                    id: 'ZEC',
+                    de: 'ⓩ Zcash (Equihash)',
+                    en: 'ⓩ Zcash (Equihash)',
                   },
                 ] as const
               ).map((opt) => (
