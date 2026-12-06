@@ -1,0 +1,67 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Datenschutzerklärung — CryptoMiningDeals"
+  description="Datenschutzhinweise, technisch notwendiger LocalStorage und cookielose Reichweitenmessung."
+  lang="de"
+  alternatePathEn="/privacy"
+  alternatePathDe="/de/datenschutz"
+>
+  <article class="max-w-3xl mx-auto bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 sm:p-8 space-y-6">
+    <header class="border-b nordic-border pb-4 space-y-1">
+      <p class="text-xs font-mono uppercase tracking-wider text-[#0F4C81] dark:text-[#38BDF8] font-bold">
+        Datenschutz
+      </p>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Datenschutzerklärung
+      </h1>
+    </header>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        1. Verantwortlicher
+      </h2>
+      <div class="rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 p-4 font-mono text-xs space-y-1">
+        <p><strong>Verantwortliche Stelle:</strong> {'{{TODO_LEGAL}}'}</p>
+        <p><strong>Datenschutz-Kontakt:</strong> {'{{TODO_LEGAL}}'}</p>
+      </div>
+    </section>
+
+    <section class="space-y-3 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        2. Technisch notwendiger LocalStorage (kein Cookie-Banner erforderlich)
+      </h2>
+      <p>
+        Diese Website setzt keine Marketing- oder Tracking-Cookies und lädt keine externen
+        Schriftarten-CDNs (alle Schriften werden lokal über dieselbe Origin ausgeliefert). Im
+        <code>localStorage</code> Ihres Browsers werden ausschließlich zwei technisch notwendige
+        Funktions-Einstellungen gespeichert:
+      </p>
+      <ul class="list-disc pl-5 space-y-1 font-mono text-xs">
+        <li>
+          <code>cmd_theme_v2</code>: Speicherung Ihres gewählten Light-/Dark-Darstellungsmodus.
+        </li>
+        <li>
+          <code>cmd_global_params_v2</code>: Speicherung Ihres eingestellten Strompreises und der
+          Währungsauswahl (USD/EUR) für die Mining-Rechner.
+        </li>
+      </ul>
+    </section>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        3. Cookielose Web-Analyse & Server-Logs
+      </h2>
+      <p>
+        Zur aggregierten Reichweitenmessung nutzen wir ausschließlich cookielose Analytics
+        (Cloudflare Web Analytics / Plausible) ohne einwilligungspflichtige Cookies oder
+        geräteübergreifende Nutzerprofile.
+      </p>
+      <p>
+        {'{{TODO_LEGAL}}'}
+      </p>
+    </section>
+  </article>
+</BaseLayout>

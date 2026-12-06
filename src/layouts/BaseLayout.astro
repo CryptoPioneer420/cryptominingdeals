@@ -367,7 +367,7 @@ const isScamActive = cleanPath.startsWith('/scam-protection');
             — F03 Oracle Telemetry & F04 Thermodynamic Spec Verification
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-6 text-[11px]">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px]">
           <a href={`${langPrefix}/investment-calculator`} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
             {lang === 'de' ? 'CapEx & ROI Optimizer' : 'CapEx & ROI Optimizer'}
           </a>
@@ -376,6 +376,21 @@ const isScamActive = cleanPath.startsWith('/scam-protection');
           </a>
           <a href={`${langPrefix}/scam-protection`} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
             {lang === 'de' ? 'Scam Audit & Blacklist' : 'Scam Audit & Blacklist'}
+          </a>
+          <a href={lang === 'de' ? '/de/impressum' : '/imprint'} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
+            {lang === 'de' ? 'Impressum' : 'Imprint'}
+          </a>
+          <a href={lang === 'de' ? '/de/datenschutz' : '/privacy'} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
+            {lang === 'de' ? 'Datenschutz' : 'Privacy'}
+          </a>
+          <a href={lang === 'de' ? '/de/affiliate-offenlegung' : '/affiliate-disclosure'} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
+            {lang === 'de' ? 'Affiliate-Offenlegung' : 'Affiliate Disclosure'}
+          </a>
+          <a href={lang === 'de' ? '/de/methodik' : '/methodology'} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
+            {lang === 'de' ? 'Methodik' : 'Methodology'}
+          </a>
+          <a href={lang === 'de' ? '/de/bot' : '/bot'} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
+            {lang === 'de' ? 'Crawler (/de/bot)' : 'Crawler (/bot)'}
           </a>
           <span>
             {lang === 'de' ? 'Marktdaten via ' : 'Market data powered by '}

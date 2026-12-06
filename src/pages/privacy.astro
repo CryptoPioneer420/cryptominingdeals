@@ -1,0 +1,67 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Privacy Policy — CryptoMiningDeals"
+  description="Privacy policy, technically necessary browser storage, and cookieless analytics on CryptoMiningDeals."
+  lang="en"
+  alternatePathEn="/privacy"
+  alternatePathDe="/de/datenschutz"
+>
+  <article class="max-w-3xl mx-auto bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 sm:p-8 space-y-6">
+    <header class="border-b nordic-border pb-4 space-y-1">
+      <p class="text-xs font-mono uppercase tracking-wider text-[#0F4C81] dark:text-[#38BDF8] font-bold">
+        Data Protection
+      </p>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Privacy Policy
+      </h1>
+    </header>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        1. Controller Details
+      </h2>
+      <div class="rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 p-4 font-mono text-xs space-y-1">
+        <p><strong>Data Controller:</strong> {'{{TODO_LEGAL}}'}</p>
+        <p><strong>Privacy Contact:</strong> {'{{TODO_LEGAL}}'}</p>
+      </div>
+    </section>
+
+    <section class="space-y-3 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        2. Technically Necessary Local Storage (No Cookie Banner Required)
+      </h2>
+      <p>
+        This website does not set advertising or tracking cookies and does not load third-party
+        font CDNs (all fonts are self-hosted on this origin). In your browser&apos;s
+        <code>localStorage</code>, only strictly necessary functional preferences requested by you
+        are stored locally on your device:
+      </p>
+      <ul class="list-disc pl-5 space-y-1 font-mono text-xs">
+        <li>
+          <code>cmd_theme_v2</code>: stores your chosen Light/Dark UI theme preference.
+        </li>
+        <li>
+          <code>cmd_global_params_v2</code>: stores your configured electricity rate and display
+          currency (USD/EUR) for profitability calculations.
+        </li>
+      </ul>
+    </section>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        3. Cookieless Web Analytics & Hosting Logs
+      </h2>
+      <p>
+        For aggregate traffic measurement, we rely solely on cookieless analytics (Cloudflare Web
+        Analytics / Plausible) without cross-site tracking cookies or persistent personal user
+        profiles.
+      </p>
+      <p>
+        {'{{TODO_LEGAL}}'}
+      </p>
+    </section>
+  </article>
+</BaseLayout>

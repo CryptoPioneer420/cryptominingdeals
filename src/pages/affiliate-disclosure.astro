@@ -1,0 +1,39 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Affiliate Disclosure — CryptoMiningDeals"
+  description="Transparency notice on affiliate links, merchant compensation, and independent ranking rules."
+  lang="en"
+  alternatePathEn="/affiliate-disclosure"
+  alternatePathDe="/de/affiliate-offenlegung"
+>
+  <article class="max-w-3xl mx-auto bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 sm:p-8 space-y-6">
+    <header class="border-b nordic-border pb-4 space-y-1">
+      <p class="text-xs font-mono uppercase tracking-wider text-[#0F4C81] dark:text-[#38BDF8] font-bold">
+        Monetization & Transparency
+      </p>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Affiliate Disclosure
+      </h1>
+    </header>
+
+    <section class="space-y-3 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <p>
+        CryptoMiningDeals lists ASIC mining hardware offers and infrastructure providers. Outbound
+        links to partner stores may include affiliate parameters. If you click an affiliate link
+        and complete a purchase, the operator may receive a commission at no extra cost to you.
+      </p>
+      <p>
+        All outbound affiliate links are marked with <code>rel=&quot;sponsored nofollow noopener&quot;</code>,
+        while non-affiliate merchant links carry <code>rel=&quot;nofollow noopener&quot;</code>.
+        Any sponsored placements are visually separated from organic price and delivery sorting, and
+        commission eligibility never influences profitability formulas.
+      </p>
+      <div class="rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 p-4 font-mono text-xs">
+        <strong>Operator Compensation Statement:</strong> {'{{TODO_LEGAL}}'}
+      </div>
+    </section>
+  </article>
+</BaseLayout>

@@ -1,0 +1,41 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Affiliate-Offenlegung — CryptoMiningDeals"
+  description="Transparenzhinweis zu Partnerlinks, Provisionen und neutraler Sortierlogik."
+  lang="de"
+  alternatePathEn="/affiliate-disclosure"
+  alternatePathDe="/de/affiliate-offenlegung"
+>
+  <article class="max-w-3xl mx-auto bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 sm:p-8 space-y-6">
+    <header class="border-b nordic-border pb-4 space-y-1">
+      <p class="text-xs font-mono uppercase tracking-wider text-[#0F4C81] dark:text-[#38BDF8] font-bold">
+        Monetarisierung & Transparenz
+      </p>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Affiliate-Offenlegung
+      </h1>
+    </header>
+
+    <section class="space-y-3 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <p>
+        CryptoMiningDeals listet Angebote und Bezugsquellen für ASIC-Mining-Hardware. Ausgehende
+        Links zu Partner-Shops können Affiliate-Parameter enthalten. Bei einem Kauf über einen
+        gekennzeichneten Partnerlink erhält der Betreiber gegebenenfalls eine Vergütung, ohne dass
+        Ihnen dadurch Mehrkosten entstehen.
+      </p>
+      <p>
+        Alle ausgehenden Affiliate-Links tragen das Attribut{' '}
+        <code>rel=&quot;sponsored nofollow noopener&quot;</code>; sonstige Händlerlinks nutzen{' '}
+        <code>rel=&quot;nofollow noopener&quot;</code>. Gesponserte Platzierungen sind optisch von
+        der rein preis- und lieferzeitbasierten Sortierung getrennt und beeinflussen den Rechenkern
+        nicht.
+      </p>
+      <div class="rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 p-4 font-mono text-xs">
+        <strong>Betreiber-Hinweis zu Partnerprogrammen:</strong> {'{{TODO_LEGAL}}'}
+      </div>
+    </section>
+  </article>
+</BaseLayout>

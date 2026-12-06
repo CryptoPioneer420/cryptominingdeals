@@ -1,0 +1,63 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Methodik: Rechenkern, Live-Orakel & Händlerprüfung — CryptoMiningDeals"
+  description="Wie CryptoMiningDeals Erträge berechnet, Netzwerkdaten bezieht, Hardware prüft und Händler neutral kennzeichnet."
+  lang="de"
+  alternatePathEn="/methodology"
+  alternatePathDe="/de/methodik"
+>
+  <article class="max-w-3xl mx-auto bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 sm:p-8 space-y-6">
+    <header class="border-b nordic-border pb-4 space-y-1">
+      <p class="text-xs font-mono uppercase tracking-wider text-[#0F4C81] dark:text-[#38BDF8] font-bold">
+        Berechnung & Datenarchitektur
+      </p>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Methodik: Rechner, Datenquellen & Händlerprüfung
+      </h1>
+    </header>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        1. Einheitlicher Rechenkern
+      </h2>
+      <p>
+        Sämtliche Katalogtabellen, Produktrechner und Telemetrie-Boxen nutzen exakt eine
+        Berechnungsfunktion (<code>calculateProfitability</code>) auf Basis einheitlicher
+        Hashrate-Basiseinheiten (H/s bzw. Sol/s), elektrischer Leistungsaufnahme, einmaligem
+        PUE-Aufschlag bei Hydro-/Immersion-Systemen, Pool-Gebühr (Standard 1,5 %) und dem
+        gewählten Strompreis (Standard 0,08 $/kWh USD).
+      </p>
+      <p>
+        Derzeit werden <strong>SHA-256</strong> (Bitcoin) sowie <strong>Scrypt</strong> (Litecoin +
+        Dogecoin Merged-Mining) berechnet. Algorithmen ohne verifizierte Live-Netzwerkdaten sind
+        bewusst deaktiviert. Amortisationszeiten (ROI) erscheinen nur bei vorhandenem Gerätepreis.
+      </p>
+    </section>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        2. Live-Orakel & Aktualitäts-Schranken
+      </h2>
+      <p>
+        Schwierigkeit (Difficulty), Blockhöhe, Coin-Kurse und EZB-Referenzwechselkurse werden im
+        10-Minuten-Takt über CoinGecko, mempool.space, litecoinspace.org, BlockCypher und die
+        Frankfurter API abgerufen. Daten älter als 30 Minuten werden als veraltet markiert; nach 6
+        Stunden wird der Rechner automatisch deaktiviert.
+      </p>
+    </section>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        3. Händlerstatus & Preisangaben
+      </h2>
+      <p>
+        Händler werden öffentlich ausschließlich neutral als „von uns verifiziert“ oder „nicht
+        verifiziert“ ausgewiesen. Liegen keine verifizierten Live-Preisdaten vor, erscheint „Preis
+        auf Anfrage“ statt geschätzter Werte. {'{{TODO_LEGAL}}'}
+      </p>
+    </section>
+  </article>
+</BaseLayout>

@@ -1,0 +1,49 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Imprint & Legal Notice — CryptoMiningDeals"
+  description="Legal notice and operator information for CryptoMiningDeals."
+  lang="en"
+  alternatePathEn="/imprint"
+  alternatePathDe="/de/impressum"
+>
+  <article class="max-w-3xl mx-auto bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 sm:p-8 space-y-6">
+    <header class="border-b nordic-border pb-4 space-y-1">
+      <p class="text-xs font-mono uppercase tracking-wider text-[#0F4C81] dark:text-[#38BDF8] font-bold">
+        Legal Information
+      </p>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Imprint / Legal Notice
+      </h1>
+    </header>
+
+    <section class="space-y-3 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Operator & Responsible Entity
+      </h2>
+      <div class="rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 p-4 font-mono text-xs space-y-1">
+        <p><strong>Legal Entity / Operator:</strong> {'{{TODO_LEGAL}}'}</p>
+        <p><strong>Registered Street Address:</strong> {'{{TODO_LEGAL}}'}</p>
+        <p><strong>Authorized Representative:</strong> {'{{TODO_LEGAL}}'}</p>
+        <p><strong>Email / Telephone Contact:</strong> {'{{TODO_LEGAL}}'}</p>
+        <p><strong>Commercial Register / VAT ID:</strong> {'{{TODO_LEGAL}}'}</p>
+      </div>
+    </section>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Content & Financial Disclaimer
+      </h2>
+      <p>
+        All hardware specifications, mining yield estimates, and market comparisons provided on
+        CryptoMiningDeals are for informational purposes only and do not constitute financial,
+        investment, tax, or legal advice.
+      </p>
+      <p>
+        {'{{TODO_LEGAL}}'}
+      </p>
+    </section>
+  </article>
+</BaseLayout>

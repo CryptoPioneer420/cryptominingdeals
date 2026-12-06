@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "astro check && astro build",
+    "build": "tsx scripts/check-legal-placeholders.ts && astro check && astro build",
     "deploy": "npm run build && wrangler pages deploy ./dist",
     "preview": "astro preview",
     "astro": "astro",

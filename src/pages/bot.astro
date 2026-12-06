@@ -1,0 +1,41 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Merchant Crawler & Feed Information (/bot) — CryptoMiningDeals"
+  description="Technical information for hardware merchants regarding price crawlers, structured feeds, and opt-out requests."
+  lang="en"
+  alternatePathEn="/bot"
+  alternatePathDe="/de/bot"
+>
+  <article class="max-w-3xl mx-auto bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 sm:p-8 space-y-6">
+    <header class="border-b nordic-border pb-4 space-y-1">
+      <p class="text-xs font-mono uppercase tracking-wider text-[#0F4C81] dark:text-[#38BDF8] font-bold">
+        Merchant Transparency
+      </p>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Crawler & Merchant Feed Policy (/bot)
+      </h1>
+    </header>
+
+    <section class="space-y-3 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <p>
+        CryptoMiningDeals indexes publicly accessible hardware offer pages from mining equipment
+        distributors at low, rate-limited intervals in order to display accurate availability,
+        currency, and shipping metadata alongside manufacturer datasheets.
+      </p>
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Submit a Structured Feed or Request Opt-Out
+      </h2>
+      <p>
+        Hardware merchants may provide an official JSON/CSV product feed or request exclusion/rate
+        adjustments for their domain at any time.
+      </p>
+      <div class="rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 p-4 font-mono text-xs space-y-1">
+        <p><strong>Crawler User-Agent:</strong> <code>CryptoMiningDeals-FeedBot/1.0 (+https://cryptominingdeals.com/bot)</code></p>
+        <p><strong>Feed / Opt-Out Contact:</strong> {'{{TODO_LEGAL}}'}</p>
+      </div>
+    </section>
+  </article>
+</BaseLayout>

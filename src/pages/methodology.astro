@@ -1,0 +1,63 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Methodology: Profitability Kernel, Live Oracles & Vendor Checks — CryptoMiningDeals"
+  description="How CryptoMiningDeals calculates mining yield, validates hardware specs, sources live network data, and displays neutral merchant verification."
+  lang="en"
+  alternatePathEn="/methodology"
+  alternatePathDe="/de/methodik"
+>
+  <article class="max-w-3xl mx-auto bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 sm:p-8 space-y-6">
+    <header class="border-b nordic-border pb-4 space-y-1">
+      <p class="text-xs font-mono uppercase tracking-wider text-[#0F4C81] dark:text-[#38BDF8] font-bold">
+        Calculation & Data Architecture
+      </p>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Methodology: Calculators, Data Sources & Verification
+      </h1>
+    </header>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        1. Single Profitability Engine
+      </h2>
+      <p>
+        Every calculator, catalog row, and telemetry card reads from a single pure calculation
+        function (<code>calculateProfitability</code>) using explicit base hashrates (H/s or Sol/s),
+        wall power draw, single PUE overhead for Hydro/Immersion hardware, configurable pool fees
+        (default 1.5%), and your selected electricity rate (default $0.08/kWh USD).
+      </p>
+      <p>
+        Currently supported yield calculations are <strong>SHA-256</strong> (Bitcoin) and{' '}
+        <strong>Scrypt</strong> (Litecoin + Dogecoin merged mining). Algorithms without verified
+        live difficulty and reward feeds are explicitly disabled instead of showing synthetic
+        estimates. ROI payback days are only displayed when a verified hardware price is present.
+      </p>
+    </section>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        2. Live Oracle Feeds & Freshness Gates
+      </h2>
+      <p>
+        Network difficulty, block heights, rewards, coin prices, and ECB reference FX rates are
+        fetched every 10 minutes from CoinGecko, mempool.space, litecoinspace.org, BlockCypher, and
+        Frankfurter API. Snapshots older than 30 minutes are labeled stale; snapshots older than 6
+        hours disable the profitability calculator automatically.
+      </p>
+    </section>
+
+    <section class="space-y-2 text-sm text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+      <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        3. Merchant Verification & Pricing
+      </h2>
+      <p>
+        Merchants are labeled neutrally as either verified or not verified by our desk. Where live
+        price feeds are unavailable, offers clearly display &ldquo;Price on request&rdquo; without
+        fabricated estimates. {'{{TODO_LEGAL}}'}
+      </p>
+    </section>
+  </article>
+</BaseLayout>
