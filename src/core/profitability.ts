@@ -1,6 +1,19 @@
 import type { Currency } from '@/types';
 
 export const TWO_POW_32 = 4294967296;
+/**
+ * Zcash Equihash (n=200, k=9) Difficulty-1 scaling constant:
+ * In Zcash, 1 unit of difficulty corresponds to 2^13 = 8,192 expected solutions per block interval
+ * (unlike Bitcoin SHA-256 where 1 difficulty = 2^32 hashes).
+ * Formula reference: Zcash PoW Equihash specification & WhatToMine ZEC calculator (api/whattomine 166):
+ *   nethash [Sol/s] = (difficulty * 8192) / block_time_sec
+ *   coins_per_day = (hashrate_sol_s * 86400 * miner_block_reward_zec) / (difficulty * 8192)
+ * Note on Funding Deduction (ZIP-1015 / NU6+):
+ *   20% of block subsidy is routed to Lockbox / Community Grants, leaving 80% for miners
+ *   (e.g. 1.25 ZEC of 1.5625 ZEC total subsidy at 75s block target, or 0.41666667 ZEC at 25s post-upgrade target).
+ */
+export const EQUIHASH_DIFFICULTY_FACTOR = 8192;
+export const ZEC_NOMINAL_BLOCK_TIME_75S = 75;
 
 export const DEFAULT_ELECTRICITY_COST_USD = 0.08;
 export const DEFAULT_POOL_FEE_PCT = 1.5;
@@ -85,6 +98,7 @@ export interface LiveOracleSnapshot {
   btc: LiveOracleCoinData;
   ltc: LiveOracleCoinData;
   doge: LiveOracleCoinData;
+  zec?: (LiveOracleCoinData & { nethash?: number | null }) | null;
   fxRates: Partial<Record<Currency, number>>;
   fxSource: string | null;
   fxUpdatedAtIso: string | null;
@@ -113,6 +127,7 @@ export interface ProfitabilityResult {
     | 'btc_sha256'
     | 'scrypt_merged_ltc_doge'
     | 'ltc_only_without_doge'
+    | 'zec_equihash'
     | 'unsupported'
     | 'unavailable';
   currency: Currency;
@@ -153,6 +168,36 @@ export function calculateCoinsPerDay(
   }
 
   return (hashrateBase * 86400 * blockReward) / (difficulty * TWO_POW_32);
+}
+
+/**
+ * Computes Zcash (Equihash 200,9) expected daily miner yield in ZEC.
+ * Source: Zcash PoW difficulty scaling (2^13 = 8192 Sol per difficulty-1 unit)
+ * verified against WhatToMine Coin #166 (`nethash = difficulty * 8192 / block_time`).
+ */
+export function calculateEquihashCoinsPerDay(
+  hashrateSolPerSec: number,
+  difficulty: number,
+  minerBlockRewardZec: number
+): number | null {
+  if (
+    typeof hashrateSolPerSec !== 'number' ||
+    !Number.isFinite(hashrateSolPerSec) ||
+    hashrateSolPerSec <= 0 ||
+    typeof difficulty !== 'number' ||
+    !Number.isFinite(difficulty) ||
+    difficulty <= 0 ||
+    typeof minerBlockRewardZec !== 'number' ||
+    !Number.isFinite(minerBlockRewardZec) ||
+    minerBlockRewardZec < 0
+  ) {
+    return null;
+  }
+
+  return (
+    (hashrateSolPerSec * 86400 * minerBlockRewardZec) /
+    (difficulty * EQUIHASH_DIFFICULTY_FACTOR)
+  );
 }
 
 function emptyResult(
@@ -218,8 +263,9 @@ export function calculateProfitability(input: ProfitabilityInput): Profitability
   const normAlgo = (input.algorithm || '').trim().toLowerCase();
   const isSha256 = normAlgo === 'sha-256' || normAlgo === 'sha256';
   const isScrypt = normAlgo === 'scrypt';
+  const isEquihash = normAlgo === 'equihash';
 
-  if (!isSha256 && !isScrypt) {
+  if (!isSha256 && !isScrypt && !isEquihash) {
     return emptyResult(
       'unsupported',
       freshnessEval.status,
@@ -312,6 +358,33 @@ export function calculateProfitability(input: ProfitabilityInput): Profitability
     revenuePerCoinUsd.BTC = btcRevUsd;
     grossRevenueUsdPerDay = btcRevUsd;
     calculationMode = 'btc_sha256';
+  } else if (isEquihash) {
+    if (!isCoinDataValid(input.snapshot.zec)) {
+      return emptyResult(
+        'unavailable',
+        freshnessEval.status,
+        currency,
+        'ZEC oracle data missing.'
+      );
+    }
+    const zecPerDay = calculateEquihashCoinsPerDay(
+      input.hashrateBase,
+      input.snapshot.zec.difficulty,
+      input.snapshot.zec.blockReward
+    );
+    if (zecPerDay === null) {
+      return emptyResult(
+        'unavailable',
+        freshnessEval.status,
+        currency,
+        'ZEC yield calculation failed.'
+      );
+    }
+    const zecRevUsd = zecPerDay * input.snapshot.zec.priceUsd;
+    coinsPerDay.ZEC = zecPerDay;
+    revenuePerCoinUsd.ZEC = zecRevUsd;
+    grossRevenueUsdPerDay = zecRevUsd;
+    calculationMode = 'zec_equihash';
   } else {
     if (!isCoinDataValid(input.snapshot.ltc)) {
       return emptyResult('unavailable', freshnessEval.status, currency, 'LTC oracle data missing.');
