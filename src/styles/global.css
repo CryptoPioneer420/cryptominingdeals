@@ -276,21 +276,21 @@ html.dark .hover\:bg-slate-900\/50:hover {
 .animate-turntable-360 {
   animation: turntable360Y 18s linear infinite;
   transform-style: preserve-3d;
-  will-change: transform;
 }
 
 .turntable-stage:hover .animate-turntable-360 {
+  will-change: transform;
   animation-play-state: paused;
 }
 
 .hover-turntable-360 {
   transform: perspective(900px) rotateX(2deg) rotateY(0deg);
   transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
 }
 
 .group:hover .hover-turntable-360,
 tr:hover .hover-turntable-360 {
+  will-change: transform;
   animation: turntable360Y 10s linear infinite;
 }
 

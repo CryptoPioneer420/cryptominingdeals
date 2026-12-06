@@ -85,7 +85,12 @@ function readStringEnv<T extends string>(
 /**
  * 1. Deployment & Publish Separation (Fail-Closed Defaults)
  */
-export const PRODUCTION_RELEASE: boolean = readBoolEnv('PRODUCTION_RELEASE', false) && false; // Hard-locked false in Phase 1.5
+export const PRODUCTION_RELEASE: boolean = readBoolEnv('PRODUCTION_RELEASE', false);
+
+export function isProductionRelease(runtimeEnv?: Record<string, unknown>): boolean {
+  return readBoolEnv('PRODUCTION_RELEASE', false, runtimeEnv);
+}
+
 export const PUBLIC_LIVE_PUBLISH: boolean =
   PRODUCTION_RELEASE && readBoolEnv('PUBLIC_LIVE_PUBLISH', false);
 export const PUBLIC_RENDER_VENDOR_LABELS: boolean =

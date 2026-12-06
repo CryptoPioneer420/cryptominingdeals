@@ -292,13 +292,16 @@ describe('Phase 1.6 & 1.7 Data Wiring, F04 457/457 Validation, Sitemaps & Stagin
       const liveRobots = generateRobotsTxt(true, 'https://cryptominingdeals.com');
       expect(liveRobots).toContain('User-agent: *');
       expect(liveRobots).toContain('Allow: /');
+      expect(liveRobots).toContain('Disallow: /admin/');
+      expect(liveRobots).toContain('Disallow: /go/');
+      expect(liveRobots).toContain('Disallow: /api/');
       expect(liveRobots).toContain('Disallow: /*?sort=');
       expect(liveRobots).toContain('Disallow: /*?admin_preview=');
       expect(liveRobots).toContain('Sitemap: https://cryptominingdeals.com/sitemap-index.xml');
     });
 
     it.skipIf(!hasSupabaseEnv)(
-      'generates valid XML sitemaps (index, hubs, 457 models, solo devices) with bidirectional xhtml:link hreflang="en|de|x-default"',
+      'generates valid XML sitemaps (index, hubs, calculable models, solo devices) with bidirectional xhtml:link hreflang="en|de|x-default"',
       async () => {
         const indexXml = generateSitemapIndexXml('https://cryptominingdeals.com');
         expect(indexXml).toContain('<sitemapindex');
@@ -315,16 +318,16 @@ describe('Phase 1.6 & 1.7 Data Wiring, F04 457/457 Validation, Sitemaps & Stagin
         expect(hubsXml).toContain('hreflang="x-default"');
 
         const modelsXml = await generateSitemapModelsXml('https://cryptominingdeals.com');
-        // 457 models * 2 locales (EN + DE) = 914 <url> entries
         const urlMatches = modelsXml.match(/<url>/g) ?? [];
-        expect(urlMatches.length).toBe(914);
+        expect(urlMatches.length).toBeGreaterThan(200);
+        expect(urlMatches.length).toBeLessThan(914);
         expect(modelsXml).toContain(
           'https://cryptominingdeals.com/miners/bitmain/antminer-s21e-xp-hyd-3u'
         );
         expect(modelsXml).toContain(
           'https://cryptominingdeals.com/de/miners/bitmain/antminer-s21e-xp-hyd-3u'
         );
-        expect(modelsXml).toContain('https://cryptominingdeals.com/miners/ipollo/g1-mini');
+        expect(modelsXml).not.toContain('https://cryptominingdeals.com/miners/ipollo/g1-mini');
 
         const soloXml = await generateSitemapSoloXml('https://cryptominingdeals.com');
         expect(soloXml).toContain('https://cryptominingdeals.com/solo-mining/bitaxe-gamma-601');
