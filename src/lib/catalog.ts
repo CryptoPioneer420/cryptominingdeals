@@ -21,6 +21,10 @@ import {
   type ProfitabilityResult,
 } from '@/core/profitability';
 import {
+  convertOfferPriceToUsd,
+  isOfferStale48h,
+} from '@/services/scrapers/plausibility';
+import {
   validateHydroContract,
   type F04ValidationResult,
   type F04CoolingType,
@@ -367,6 +371,38 @@ export async function getAllCatalogMiners(
     .map(mapDbMiner)
     .filter((m) => m.f04Validation.valid);
 
+  // Enrich miner.price with lowest active verified/listed offer price in USD (no fabricated prices)
+  try {
+    const [{ data: offerRows }, snapshot] = await Promise.all([
+      client
+        .from('vendor_offers')
+        .select('miner_id, price_amount, currency, scraped_at, is_active')
+        .eq('is_active', true),
+      getLatestOracleSnapshot(runtimeEnv).catch(() => null),
+    ]);
+    const fxRates: Partial<Record<string, number>> = snapshot?.fxRates ?? { USD: 1 };
+    const minPriceUsdByMiner = new Map<string, number>();
+
+    for (const o of offerRows ?? []) {
+      if (isOfferStale48h(o.scraped_at)) continue;
+      const usd = convertOfferPriceToUsd(Number(o.price_amount), o.currency, fxRates);
+      if (usd === null || usd <= 0) continue;
+      const prev = minPriceUsdByMiner.get(o.miner_id);
+      if (prev === undefined || usd < prev) {
+        minPriceUsdByMiner.set(o.miner_id, usd);
+      }
+    }
+
+    for (const m of mapped) {
+      const minUsd = minPriceUsdByMiner.get(m.id);
+      if (minUsd !== undefined && minUsd > 0) {
+        m.price = Number(minUsd.toFixed(2));
+      }
+    }
+  } catch (offerErr) {
+    console.error('[catalog] Failed enriching miner prices from vendor_offers:', offerErr);
+  }
+
   catalogCache = {
     data: mapped,
     expiresAt: now + CATALOG_CACHE_TTL_MS,
@@ -575,34 +611,93 @@ export function evaluateMinerSnapshotProfitability(
   });
 }
 
-export function getOffersForMiner(miner: Miner): OfferWithMonetization[] {
-  const links = miner.vendorLinks ?? [];
-  const offers: OfferWithMonetization[] = [];
+export async function getOffersForMiner(
+  miner: Miner,
+  runtimeEnv?: Record<string, unknown>
+): Promise<OfferWithMonetization[]> {
+  const client = createSupabaseClient(runtimeEnv);
+  const [{ data, error }, snapshot] = await Promise.all([
+    client
+      .from('vendor_offers')
+      .select(
+        `
+        id,
+        vendor_id,
+        url,
+        price_amount,
+        currency,
+        price_basis,
+        condition,
+        stock,
+        incoterm,
+        ships_from_country,
+        scraped_at,
+        source,
+        is_active,
+        vendors!inner(id, name, domain, country, status, affiliate_program_id)
+      `
+      )
+      .eq('miner_id', miner.id)
+      .eq('is_active', true),
+    getLatestOracleSnapshot(runtimeEnv).catch(() => null),
+  ]);
 
-  for (const link of links) {
-    const cleanDomain = link.vendor.toLowerCase().replace(/^www\./, '');
-    const vendorRecord = vendorByDomain.get(cleanDomain);
-    if (!vendorRecord) continue;
+  if (error) {
+    console.error(`[catalog] Failed loading vendor_offers for ${miner.id}:`, error.message);
+    return [];
+  }
+
+  const fxRates: Partial<Record<string, number>> = snapshot?.fxRates ?? { USD: 1 };
+  const offers: Array<OfferWithMonetization & { _usdSort: number }> = [];
+
+  for (const row of data ?? []) {
+    if (isOfferStale48h(row.scraped_at)) continue;
+    const vendor = Array.isArray(row.vendors) ? row.vendors[0] : row.vendors;
+    if (!vendor || !['listed', 'verified'].includes(vendor.status)) continue;
+
+    const priceNum = Number(row.price_amount);
+    if (!Number.isFinite(priceNum) || priceNum <= 0) continue;
+
+    const usdSort = convertOfferPriceToUsd(priceNum, row.currency, fxRates) ?? priceNum;
+    const vendorTrust: VendorTrustRecord | null =
+      vendor.status === 'verified'
+        ? {
+            id: vendor.id,
+            name: vendor.name,
+            url: vendor.domain ? `https://${vendor.domain}` : row.url,
+            domain: vendor.domain ?? undefined,
+            status: 'legit',
+            badge_key: 'legit',
+            evidence_urls: [vendor.domain ? `https://${vendor.domain}` : row.url],
+          }
+        : null;
 
     offers.push({
-      id: `${miner.id}-${vendorRecord.id ?? cleanDomain}`,
-      vendorName: vendorRecord.name,
-      url: link.url,
-      price: null, // Strictly fail-closed ("Price on request" / unverified live price -> null)
-      currency: 'USD',
-      in_stock: true,
+      id: row.id,
+      vendorName: vendor.name,
+      url: row.url,
+      price: priceNum,
+      currency: row.currency,
+      in_stock: row.stock === 'in_stock',
+      condition: row.condition,
+      stock: row.stock,
+      scraped_at: row.scraped_at,
+      source: row.source,
+      vendor_status: vendor.status,
       is_sponsored: false,
-      is_affiliate: vendorRecord.status === 'legit',
+      is_affiliate: Boolean(vendor.affiliate_program_id),
       landed_cost_profile: {
-        incoterm: 'unknown',
-        shipping_from_country: 'unbekannt',
-        vat_included: null,
+        incoterm: row.incoterm || 'unknown',
+        shipping_from_country: row.ships_from_country || vendor.country || 'unknown',
+        vat_included: row.price_basis === 'incl_tax',
       },
-      vendorTrust: vendorRecord,
+      vendorTrust,
+      _usdSort: usdSort,
     });
   }
 
-  return offers;
+  offers.sort((a, b) => a._usdSort - b._usdSort);
+  return offers.map(({ _usdSort: _unused, ...rest }) => rest);
 }
 
 export interface SoloDeviceEntry {

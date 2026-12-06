@@ -249,6 +249,11 @@ export interface OfferWithMonetization {
   is_sponsored?: boolean;
   is_affiliate?: boolean;
   in_stock?: boolean;
+  condition?: 'new' | 'used' | 'refurb' | string;
+  stock?: 'in_stock' | 'preorder' | 'out_of_stock' | 'unknown' | string;
+  scraped_at?: string;
+  source?: 'scrape' | 'feed' | 'manual' | 'api' | string;
+  vendor_status?: 'listed' | 'verified' | string;
   delivery_days?: number | null;
   officialManufacturerUrl?: string;
   landed_cost_profile?: {

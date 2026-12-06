@@ -1,0 +1,315 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { createSupabaseServiceClient } from '@/lib/supabase';
+import { getAllCatalogMiners } from '@/lib/catalog';
+
+export const prerender = false;
+
+const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
+
+interface QueueRow {
+  id: string;
+  vendor_id: string;
+  raw_title: string;
+  url: string;
+  price_amount: number;
+  currency: string;
+  condition: string;
+  stock: string;
+  suggested_miner_id: string | null;
+  confidence: number | null;
+  reason: string;
+  status: string;
+  scraped_at: string;
+  vendors?: { name?: string } | null;
+}
+
+interface ScrapeRunRow {
+  id: number;
+  vendor_id: string;
+  started_at: string;
+  finished_at: string | null;
+  http_status: number | null;
+  items_found: number;
+  items_matched: number;
+  error: string | null;
+  vendors?: { name?: string; status?: string } | null;
+}
+
+let queueRows: QueueRow[] = [];
+let scrapeRuns: ScrapeRunRow[] = [];
+let minerIds: string[] = [];
+let loadError: string | null = null;
+
+if (!isAdminPreview) {
+  Astro.response.status = 403;
+} else {
+  try {
+    const runtimeEnv = Astro.locals?.runtime?.env;
+    const supabase = createSupabaseServiceClient(runtimeEnv);
+
+    const [queueRes, runsRes, allMiners] = await Promise.all([
+      supabase
+        .from('offer_match_queue')
+        .select(
+          'id, vendor_id, raw_title, url, price_amount, currency, condition, stock, suggested_miner_id, confidence, reason, status, scraped_at, vendors(name)'
+        )
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(50),
+      supabase
+        .from('scrape_runs')
+        .select(
+          'id, vendor_id, started_at, finished_at, http_status, items_found, items_matched, error, vendors(name, status)'
+        )
+        .order('started_at', { ascending: false })
+        .limit(25),
+      getAllCatalogMiners(runtimeEnv),
+    ]);
+
+    if (queueRes.error) {
+      loadError = queueRes.error.message;
+    } else {
+      queueRows = (queueRes.data ?? []) as unknown as QueueRow[];
+    }
+
+    if (!runsRes.error) {
+      scrapeRuns = (runsRes.data ?? []) as unknown as ScrapeRunRow[];
+    }
+
+    minerIds = allMiners.map((m) => m.id).sort();
+  } catch (err) {
+    loadError = err instanceof Error ? err.message : 'Failed to query admin data';
+  }
+}
+---
+
+<BaseLayout
+  title={isAdminPreview ? 'Admin — Offer Match Queue & Scrape Monitor' : '403 Forbidden'}
+  description="Internal review queue for uncertain merchant matches and scrape run monitoring."
+  lang="en"
+  noindex={true}
+>
+  {!isAdminPreview ? (
+    <section class="max-w-xl mx-auto my-12 p-6 rounded-2xl border border-rose-500/30 bg-rose-950/20 text-center space-y-3">
+      <p class="text-xs font-mono uppercase tracking-wider text-rose-400">403 — Access Denied</p>
+      <h1 class="text-2xl font-bold text-slate-100">Admin Preview Required</h1>
+      <p class="text-sm text-slate-400">
+        This administrative queue is fail-closed and unavailable without a valid preview session.
+      </p>
+    </section>
+  ) : (
+    <div class="space-y-8">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-wider text-amber-400">
+            Admin Preview Session Active
+          </span>
+          <h1 class="text-2xl font-bold text-slate-100 mt-1">
+            Vendor Offer Match Queue & Scrape Runs
+          </h1>
+          <p class="text-sm text-slate-400 mt-1">
+            Pending items require manual review before appearing publicly. Approving sets source ={' '}
+            <code class="text-slate-200">manual</code> and refreshes active catalog pricing.
+          </p>
+        </div>
+        <div class="flex items-center gap-3 text-xs font-mono">
+          <span class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300">
+            Pending Queue: <strong class="text-amber-300">{queueRows.length}</strong>
+          </span>
+          <span class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300">
+            Recent Runs: <strong class="text-emerald-300">{scrapeRuns.length}</strong>
+          </span>
+        </div>
+      </div>
+
+      {loadError && (
+        <div class="p-4 rounded-xl border border-rose-500/40 bg-rose-950/30 text-sm text-rose-200 font-mono">
+          Error loading admin queue: {loadError}
+        </div>
+      )}
+
+      <!-- Pending Match / Plausibility Queue -->
+      <section class="space-y-4">
+        <h2 class="text-lg font-semibold text-slate-100">
+          Pending Review Queue ({queueRows.length})
+        </h2>
+
+        <datalist id="catalog-miner-ids">
+          {minerIds.map((id) => <option value={id} />)}
+        </datalist>
+
+        {queueRows.length === 0 ? (
+          <div class="p-6 rounded-xl border border-slate-800 bg-[#0E131F] text-sm text-slate-400">
+            No pending offers in <code class="text-slate-200">offer_match_queue</code>.
+          </div>
+        ) : (
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0E131F]">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-900/70 text-slate-400 font-mono uppercase">
+                  <th class="py-3 px-4">Vendor</th>
+                  <th class="py-3 px-4">Raw Title</th>
+                  <th class="py-3 px-4">Price</th>
+                  <th class="py-3 px-4">Reason</th>
+                  <th class="py-3 px-4">Target Miner ID</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                {queueRows.map((row) => (
+                  <tr data-queue-row={row.id} class="hover:bg-slate-900/40 transition-colors">
+                    <td class="py-3 px-4 align-top">
+                      <div class="font-semibold text-slate-200">
+                        {row.vendors?.name ?? row.vendor_id}
+                      </div>
+                      <div class="text-[11px] font-mono text-slate-500 mt-0.5">{row.vendor_id}</div>
+                    </td>
+                    <td class="py-3 px-4 align-top max-w-xs">
+                      <a
+                        href={row.url}
+                        target="_blank"
+                        rel="nofollow noopener"
+                        class="text-sky-400 hover:underline font-medium break-words"
+                      >
+                        {row.raw_title}
+                      </a>
+                      <div class="text-[11px] font-mono text-slate-500 mt-1">
+                        {row.condition} · {row.stock} · {new Date(row.scraped_at).toISOString().slice(0, 16)}
+                      </div>
+                    </td>
+                    <td class="py-3 px-4 align-top font-mono tabular-nums text-slate-200 whitespace-nowrap">
+                      {Number(row.price_amount).toLocaleString()} {row.currency}
+                    </td>
+                    <td class="py-3 px-4 align-top">
+                      <span class="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono text-[11px]">
+                        {row.reason}
+                      </span>
+                      {row.confidence !== null && (
+                        <div class="text-[11px] font-mono text-slate-500 mt-1">
+                          conf: {Number(row.confidence).toFixed(2)}
+                        </div>
+                      )}
+                    </td>
+                    <td class="py-3 px-4 align-top">
+                      <input
+                        type="text"
+                        list="catalog-miner-ids"
+                        value={row.suggested_miner_id ?? ''}
+                        data-miner-input={row.id}
+                        placeholder="miner-id-slug"
+                        class="w-56 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200 font-mono text-xs focus:outline-none focus:border-emerald-500"
+                      />
+                    </td>
+                    <td class="py-3 px-4 align-top text-right whitespace-nowrap space-x-2">
+                      <button
+                        type="button"
+                        data-action="approve"
+                        data-queue-id={row.id}
+                        class="px-2.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        data-action="reject"
+                        data-queue-id={row.id}
+                        class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white font-semibold transition-colors"
+                      >
+                        Reject
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <!-- Latest Scrape Runs -->
+      <section class="space-y-4">
+        <h2 class="text-lg font-semibold text-slate-100">
+          Latest Scrape Runs ({scrapeRuns.length})
+        </h2>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0E131F]">
+          <table class="w-full text-left border-collapse text-xs font-mono">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/70 text-slate-400 uppercase">
+                <th class="py-2.5 px-4">Vendor</th>
+                <th class="py-2.5 px-4">Status</th>
+                <th class="py-2.5 px-4">HTTP</th>
+                <th class="py-2.5 px-4">Found</th>
+                <th class="py-2.5 px-4">Matched</th>
+                <th class="py-2.5 px-4">Started (UTC)</th>
+                <th class="py-2.5 px-4">Error</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70">
+              {scrapeRuns.map((run) => (
+                <tr>
+                  <td class="py-2.5 px-4 text-slate-200">
+                    {run.vendors?.name ?? run.vendor_id}
+                  </td>
+                  <td class="py-2.5 px-4">
+                    <span
+                      class={`px-2 py-0.5 rounded text-[11px] ${
+                        run.vendors?.status === 'blocked'
+                          ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                          : 'bg-slate-800 text-slate-300 border border-slate-700'
+                      }`}
+                    >
+                      {run.vendors?.status ?? 'unknown'}
+                    </span>
+                  </td>
+                  <td class="py-2.5 px-4 text-slate-300">{run.http_status ?? '—'}</td>
+                  <td class="py-2.5 px-4 tabular-nums text-slate-200">{run.items_found}</td>
+                  <td class="py-2.5 px-4 tabular-nums text-emerald-300">{run.items_matched}</td>
+                  <td class="py-2.5 px-4 text-slate-400">
+                    {new Date(run.started_at).toISOString().slice(0, 19).replace('T', ' ')}
+                  </td>
+                  <td class="py-2.5 px-4 text-rose-300 max-w-xs truncate">{run.error ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  )}
+</BaseLayout>
+
+<script is:inline>
+  document.addEventListener('click', async (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement)) return;
+    const action = target.dataset.action;
+    const queueId = target.dataset.queueId;
+    if (!action || !queueId) return;
+
+    const input = document.querySelector(`[data-miner-input="${queueId}"]`);
+    const minerId = input instanceof HTMLInputElement ? input.value.trim() : '';
+
+    target.disabled = true;
+    try {
+      const response = await fetch('/api/admin/offers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, queueId, minerId }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) {
+        alert(`Action failed: ${result.error || response.status}`);
+        target.disabled = false;
+        return;
+      }
+      const row = document.querySelector(`[data-queue-row="${queueId}"]`);
+      if (row) {
+        row.remove();
+      }
+    } catch (err) {
+      alert(`Network error: ${err}`);
+      target.disabled = false;
+    }
+  });
+</script>
