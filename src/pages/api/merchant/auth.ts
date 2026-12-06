@@ -7,6 +7,7 @@ import {
   setAuthCookies,
   clearAuthCookies,
 } from '@/lib/merchantAuth';
+import { assertSameOrigin } from '@/lib/security';
 
 export const prerender = false;
 
@@ -31,6 +32,11 @@ function jsonRes(payload: Record<string, unknown>, status = 200): Response {
 }
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
+  const csrf = assertSameOrigin(request);
+  if (!csrf.ok) {
+    return jsonRes({ ok: false, error: csrf.reason }, 403);
+  }
+
   let body: MerchantAuthRequest;
   try {
     body = (await request.json()) as MerchantAuthRequest;
@@ -79,13 +85,23 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       return jsonRes({ ok: false, error: 'COMPANY_NAME_REQUIRED' }, 400);
     }
 
+    const serviceClient = createSupabaseServiceClient(runtimeEnv);
+    const { data: existingCompany } = await serviceClient
+      .from('merchant_accounts')
+      .select('id')
+      .eq('company_name', companyName)
+      .maybeSingle();
+
+    if (existingCompany) {
+      return jsonRes({ ok: false, error: 'COMPANY_ALREADY_REGISTERED' }, 409);
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         emailRedirectTo: `${origin}/merchant/login?verified=1`,
         data: {
-          role: 'merchant_owner',
           company_name: companyName,
         },
       },
@@ -93,13 +109,11 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
 
     if (error || !data.user) {
       return jsonRes(
-        { ok: false, error: error?.message ?? 'REGISTRATION_FAILED' },
+        { ok: false, error: 'REGISTRATION_FAILED' },
         400
       );
     }
 
-    // Create initial unverified merchant_accounts record tied to the new owner user
-    const serviceClient = createSupabaseServiceClient(runtimeEnv);
     const { error: merchantErr } = await serviceClient.from('merchant_accounts').upsert(
       {
         user_id: data.user.id,
@@ -141,7 +155,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
 
     if (error || !data.session || !data.user) {
       return jsonRes(
-        { ok: false, error: error?.message ?? 'INVALID_CREDENTIALS' },
+        { ok: false, error: 'INVALID_CREDENTIALS' },
         401
       );
     }

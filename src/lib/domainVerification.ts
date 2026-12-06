@@ -1,3 +1,5 @@
+import { safeExternalFetch } from '@/lib/security';
+
 export type ClaimVerificationMethod = 'dns_txt' | 'well_known' | 'domain_email';
 
 export type VerificationFetchFn = (
@@ -106,19 +108,15 @@ export async function verifyWellKnownFile(
   const cleanDomain = normalizeDomainHost(domain);
   const url = `https://${cleanDomain}/.well-known/cryptominingdeals-verification.txt`;
   try {
-    const res = await fetchFn(url, {
-      headers: { Accept: 'text/plain' },
-      redirect: 'follow',
-    });
-    if (!res.ok) {
-      return {
-        verified: false,
-        method: 'well_known',
-        checkedTargets: [url],
-        reason: `HTTP ${res.status} fetching ${url}`,
-      };
-    }
-    const content = (await res.text()).trim();
+    const content = (
+      await safeExternalFetch(url, {
+        maxBytes: 16_384,
+        timeoutMs: 8000,
+        accept: 'text/plain',
+        requireHttps: true,
+        fetchFn,
+      })
+    ).trim();
     if (content.includes(expectedToken)) {
       return {
         verified: true,

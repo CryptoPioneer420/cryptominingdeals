@@ -129,8 +129,8 @@ export async function resolveMerchantSession(opts: {
   const userClient = createUserScopedSupabaseClient(token, opts.runtimeEnv);
   const adminClient = createSupabaseServiceClient(opts.runtimeEnv);
 
-  const isGlobalAdmin =
-    user.app_metadata?.role === 'admin' || user.user_metadata?.role === 'admin';
+  // Security: strictly trust server-controlled app_metadata (never user-writable user_metadata)
+  const isGlobalAdmin = user.app_metadata?.role === 'admin';
 
   // First check direct ownership of a merchant_accounts record
   const { data: ownedMerchant } = await adminClient

@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { createSupabaseServiceClient } from '@/lib/supabase';
 import { clearCatalogCaches } from '@/lib/catalog';
 import { isRoleAllowed, resolveMerchantSession } from '@/lib/merchantAuth';
+import { assertSameOrigin } from '@/lib/security';
 import { MerchantOfferRowSchema } from '@/lib/merchantFeed';
 import {
   convertOfferPriceToUsd,
@@ -46,6 +47,9 @@ export const GET: APIRoute = async ({ request, cookies, locals }) => {
 };
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
+  const csrf = assertSameOrigin(request);
+  if (!csrf.ok) return jsonRes({ ok: false, error: csrf.reason }, 403);
+
   const runtimeEnv = locals?.runtime?.env as Record<string, unknown> | undefined;
   const session = await resolveMerchantSession({ cookies, request, runtimeEnv });
   if (!session) return jsonRes({ ok: false, error: 'UNAUTHORIZED' }, 401);

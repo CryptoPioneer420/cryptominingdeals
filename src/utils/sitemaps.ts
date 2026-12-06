@@ -39,6 +39,7 @@ export function generateRobotsTxt(
     'User-agent: *',
     'Allow: /',
     'Disallow: /admin/',
+    'Disallow: /merchant/',
     'Disallow: /go/',
     'Disallow: /api/',
     'Disallow: /*?sort=',

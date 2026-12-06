@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServiceClient } from '@/lib/supabase';
 import { isRoleAllowed, resolveMerchantSession } from '@/lib/merchantAuth';
+import { assertSameOrigin } from '@/lib/security';
 
 export const prerender = false;
 
@@ -23,6 +24,9 @@ async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
 }
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
+  const csrf = assertSameOrigin(request);
+  if (!csrf.ok) return jsonRes({ ok: false, error: csrf.reason }, 403);
+
   const runtimeEnv = locals?.runtime?.env as Record<string, unknown> | undefined;
   const session = await resolveMerchantSession({ cookies, request, runtimeEnv });
   if (!session) {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { assertSafePublicUrl } from '@/lib/security';
 import {
   convertOfferPriceToUsd,
   evaluatePricePlausibility,
@@ -10,9 +11,19 @@ export const MerchantOfferRowSchema = z.object({
     .string()
     .trim()
     .url()
-    .refine((u) => u.startsWith('https://') || u.startsWith('http://'), {
-      message: 'URL must start with https:// or http://',
-    }),
+    .refine(
+      (u) => {
+        try {
+          assertSafePublicUrl(u);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      {
+        message: 'URL must be a public http(s) URL without private/internal host',
+      }
+    ),
   price_amount: z.coerce.number().finite().positive().max(1_000_000),
   currency: z.enum(['USD', 'EUR', 'GBP', 'CNY']).default('USD'),
   price_basis: z.enum(['excl_tax', 'incl_tax']).default('excl_tax'),

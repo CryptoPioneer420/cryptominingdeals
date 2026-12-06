@@ -4,6 +4,7 @@ import {
   isRoleAllowed,
   resolveMerchantSession,
 } from '@/lib/merchantAuth';
+import { assertSameOrigin } from '@/lib/security';
 import {
   generateVerificationToken,
   normalizeDomainHost,
@@ -34,6 +35,9 @@ function jsonRes(payload: Record<string, unknown>, status = 200): Response {
 }
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
+  const csrf = assertSameOrigin(request);
+  if (!csrf.ok) return jsonRes({ ok: false, error: csrf.reason }, 403);
+
   const runtimeEnv = locals?.runtime?.env as Record<string, unknown> | undefined;
   const session = await resolveMerchantSession({ cookies, request, runtimeEnv });
   if (!session) {

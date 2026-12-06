@@ -68,6 +68,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const pathname = context.url.pathname;
   const isPrivateRoute =
     pathname.startsWith('/admin') ||
+    pathname.startsWith('/merchant') ||
     pathname.startsWith('/go/') ||
     pathname.startsWith('/api/');
 

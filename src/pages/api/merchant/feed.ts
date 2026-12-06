@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase';
 import { clearCatalogCaches } from '@/lib/catalog';
 import { isRoleAllowed, resolveMerchantSession } from '@/lib/merchantAuth';
 import { parseAndValidateMerchantFeed } from '@/lib/merchantFeed';
+import { assertSameOrigin, safeExternalFetch } from '@/lib/security';
 import { convertOfferPriceToUsd } from '@/services/scrapers/plausibility';
 
 export const prerender = false;
@@ -19,6 +20,9 @@ function jsonRes(payload: Record<string, unknown>, status = 200): Response {
 }
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
+  const csrf = assertSameOrigin(request);
+  if (!csrf.ok) return jsonRes({ ok: false, error: csrf.reason }, 403);
+
   const runtimeEnv = locals?.runtime?.env as Record<string, unknown> | undefined;
   const session = await resolveMerchantSession({ cookies, request, runtimeEnv });
   if (!session) return jsonRes({ ok: false, error: 'UNAUTHORIZED' }, 401);
@@ -55,27 +59,25 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
   const feedUrl = typeof body.feedUrl === 'string' ? body.feedUrl.trim() : '';
 
   if (!content.trim() && feedUrl) {
-    if (!feedUrl.startsWith('https://') && !feedUrl.startsWith('http://')) {
-      return jsonRes({ ok: false, error: 'INVALID_FEED_URL' }, 400);
-    }
     try {
-      const fetchRes = await fetch(feedUrl, {
-        headers: { Accept: format === 'json' ? 'application/json' : 'text/csv,text/plain' },
+      content = await safeExternalFetch(feedUrl, {
+        maxBytes: 2_000_000,
+        timeoutMs: 10_000,
+        accept: format === 'json' ? 'application/json' : 'text/csv,text/plain',
       });
-      if (!fetchRes.ok) {
-        return jsonRes(
-          { ok: false, error: `FEED_FETCH_HTTP_${fetchRes.status}` },
-          422
-        );
-      }
-      content = await fetchRes.text();
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isUrlGuard =
+        msg.includes('INVALID_URL') ||
+        msg.includes('UNSUPPORTED_URL_PROTOCOL') ||
+        msg.includes('URL_CREDENTIALS_FORBIDDEN') ||
+        msg.includes('BLOCKED_');
       return jsonRes(
         {
           ok: false,
-          error: `FEED_FETCH_FAILED: ${err instanceof Error ? err.message : String(err)}`,
+          error: `FEED_FETCH_BLOCKED_OR_FAILED: ${msg}`,
         },
-        422
+        isUrlGuard ? 400 : 422
       );
     }
   }

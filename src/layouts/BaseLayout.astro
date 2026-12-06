@@ -172,7 +172,7 @@ const isSoloActive = cleanPath.startsWith('/solo-mining');
         <script
           type="application/ld+json"
           is:inline
-          set:html={JSON.stringify(jsonLd)}
+          set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')}
         />
       )
     }
