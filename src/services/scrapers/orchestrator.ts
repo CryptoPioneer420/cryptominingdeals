@@ -149,17 +149,41 @@ export async function runCompliantVendorScrapeCycle(
 
   // 3. Load eligible compliant vendors ONLY:
   //    status IN ('listed','verified') AND robots_allows_paths = true AND tos_scraping_clause = 'none'
-  const { data: vendorRows, error: vErr } = await admin
-    .from('vendors')
-    .select(
-      'id,name,domain,country,platform,status,scrape_config,vendor_compliance!inner(robots_txt_raw,robots_allows_paths,tos_scraping_clause)'
-    )
-    .in('status', ['listed', 'verified']);
+  //    AND not opted out by merchant self-service (scraping_disabled / feed_enabled / manual|feed offers)
+  const [{ data: vendorRows, error: vErr }, { data: selfServiceMerchants }, { data: selfServiceOfferVendors }] =
+    await Promise.all([
+      admin
+        .from('vendors')
+        .select(
+          'id,name,domain,country,platform,status,scrape_config,vendor_compliance!inner(robots_txt_raw,robots_allows_paths,tos_scraping_clause)'
+        )
+        .in('status', ['listed', 'verified']),
+      admin
+        .from('merchant_accounts')
+        .select('vendor_id, scraping_disabled, feed_enabled')
+        .not('vendor_id', 'is', null),
+      admin
+        .from('vendor_offers')
+        .select('vendor_id')
+        .eq('is_active', true)
+        .in('source', ['manual', 'feed']),
+    ]);
   if (vErr) throw new Error(`Failed loading vendors: ${vErr.message}`);
+
+  const optOutVendorIds = new Set<string>();
+  for (const ma of selfServiceMerchants ?? []) {
+    if (ma.vendor_id && (ma.scraping_disabled || ma.feed_enabled)) {
+      optOutVendorIds.add(ma.vendor_id);
+    }
+  }
+  for (const vo of selfServiceOfferVendors ?? []) {
+    if (vo.vendor_id) optOutVendorIds.add(vo.vendor_id);
+  }
 
   const eligibleVendors: EligibleVendorRow[] = [];
   for (const row of vendorRows ?? []) {
     if (!row.domain) continue;
+    if (optOutVendorIds.has(row.id)) continue;
     const comp = Array.isArray(row.vendor_compliance)
       ? row.vendor_compliance[0]
       : row.vendor_compliance;
