@@ -137,9 +137,13 @@ const PriceComparison: React.FC<PriceComparisonProps> = ({
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${badgeColorClass}`}>
                   {badge.badgeLabel}
                 </span>
+              ) : badge.effectiveStatus === 'legit' ? (
+                <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                  {lang === 'de' ? 'von uns verifiziert' : 'Verified by us'}
+                </span>
               ) : (
                 <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-slate-800 text-slate-300 border border-slate-700">
-                  unverifiziert
+                  {lang === 'de' ? 'nicht verifiziert' : 'Not verified'}
                 </span>
               )}
             </div>

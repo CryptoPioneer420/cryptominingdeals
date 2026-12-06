@@ -25,7 +25,6 @@ import {
   readStoredGlobalParams,
   type GlobalParamsPayload,
 } from './GlobalParamBar';
-import ProfitAlertModal from './ProfitAlertModal';
 
 export interface InvestmentOptimizerProps {
   lang?: 'de' | 'en';
@@ -551,18 +550,6 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                   className="w-14 px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-100 font-bold text-center"
                 />
               </div>
-
-              <ProfitAlertModal
-                lang={lang}
-                initialMiner={{
-                  id: focusedMinerCandidate.miner.id,
-                  name: focusedMinerCandidate.miner.name,
-                  algorithm: focusedMinerCandidate.miner.algorithm,
-                  defaultDailyNetUsd: focusedMinerCandidate.dailyNetProfitUsd,
-                }}
-                catalogMiners={catalogMiners}
-                defaultElectricityUsd={electricityCost}
-              />
             </div>
           </div>
 
@@ -770,19 +757,7 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-                  <ProfitAlertModal
-                    lang={lang}
-                    initialMiner={{
-                      id: candidate.miner.id,
-                      name: candidate.miner.name,
-                      algorithm: candidate.miner.algorithm,
-                      defaultDailyNetUsd: candidate.dailyNetProfitUsd / candidate.unitsCount,
-                    }}
-                    catalogMiners={catalogMiners}
-                    defaultElectricityUsd={electricityCost}
-                  />
-
+                <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-end gap-2">
                   <a
                     href={detailUrl}
                     target="_blank"
@@ -823,7 +798,6 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                 <th className="p-3.5 text-right">{isDe ? 'Netto / Monat' : 'Net / Month'}</th>
                 <th className="p-3.5 text-right">Break-Even</th>
                 <th className="p-3.5 text-right">ROI*</th>
-                <th className="p-3.5 text-right">{isDe ? 'Alarm' : 'Alert'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
@@ -867,34 +841,12 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                       ? `${Math.ceil(row.roiDays)} ${isDe ? 'Tage' : 'd'}`
                       : '—'}
                   </td>
-                  <td className="p-3.5 text-right">
-                    <ProfitAlertModal
-                      lang={lang}
-                      initialMiner={{
-                        id: row.miner.id,
-                        name: row.miner.name,
-                        algorithm: row.miner.algorithm,
-                        defaultDailyNetUsd: row.dailyNetProfitUsd / row.unitsCount,
-                      }}
-                      catalogMiners={catalogMiners}
-                      defaultElectricityUsd={electricityCost}
-                      buttonClassName="px-2.5 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-mono inline-flex items-center gap-1 cursor-pointer"
-                    />
-                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
-
-      {/* 5. Dedicated Inline Profitability & Break-Even Email Alert Center */}
-      <ProfitAlertModal
-        lang={lang}
-        catalogMiners={catalogMiners}
-        defaultElectricityUsd={electricityCost}
-        inlineMode={true}
-      />
     </div>
   );
 };

@@ -4,7 +4,6 @@ import Calculator from '@/components/islands/Calculator';
 import PriceComparison from '@/components/islands/PriceComparison';
 import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
 import ProductTurntableShowcase from '@/components/islands/ProductTurntableShowcase';
-import ProfitAlertModal from '@/components/islands/ProfitAlertModal';
 import { HOSTING_PROVIDERS } from '@/data/hosting-providers';
 import {
   getMinerByBrandAndSlug,
@@ -117,17 +116,6 @@ const formatInletTemp = (range?: [number, number]) => {
         >
           Calculate ROI & Investment ↗
         </a>
-        <ProfitAlertModal
-          client:load
-          lang="en"
-          initialMiner={{
-            id: miner.id,
-            name: miner.name,
-            algorithm: miner.algorithm,
-            defaultDailyNetUsd: profitResult.netProfitUsdPerDay ?? 0,
-          }}
-          defaultElectricityUsd={defaultSettings.electricityCost}
-        />
         <span class="px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
           F04 Spec Verified
         </span>

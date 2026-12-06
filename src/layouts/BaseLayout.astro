@@ -100,7 +100,6 @@ const isCatalogActive = cleanPath === '/' || cleanPath.startsWith('/miners');
 const isOptimizerActive = cleanPath.startsWith('/investment-calculator');
 const isHostingActive = cleanPath.startsWith('/hosting');
 const isSoloActive = cleanPath.startsWith('/solo-mining');
-const isScamActive = cleanPath.startsWith('/scam-protection');
 ---
 
 <!doctype html>
@@ -330,17 +329,6 @@ const isScamActive = cleanPath.startsWith('/scam-protection');
             >
               {lang === 'de' ? 'Solo-Mining' : 'Solo Mining'}
             </a>
-
-            <a
-              href={`${langPrefix}/scam-protection`}
-              class={`py-1 border-b-2 transition-colors ${
-                isScamActive
-                  ? 'text-[#0F4C81] dark:text-[#38BDF8] font-bold border-[#0F4C81] dark:border-[#38BDF8]'
-                  : 'border-transparent hover:text-[#0F172A] dark:hover:text-white'
-              }`}
-            >
-              {lang === 'de' ? 'Scam Audit Desk' : 'Scam Audit Desk'}
-            </a>
           </nav>
         </div>
 
@@ -373,9 +361,6 @@ const isScamActive = cleanPath.startsWith('/scam-protection');
           </a>
           <a href={`${langPrefix}/hosting`} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
             {lang === 'de' ? 'Colocation-Verzeichnis' : 'Colocation Registry'}
-          </a>
-          <a href={`${langPrefix}/scam-protection`} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
-            {lang === 'de' ? 'Scam Audit & Blacklist' : 'Scam Audit & Blacklist'}
           </a>
           <a href={lang === 'de' ? '/de/impressum' : '/imprint'} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
             {lang === 'de' ? 'Impressum' : 'Imprint'}

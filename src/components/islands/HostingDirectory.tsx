@@ -3,8 +3,6 @@ import { AppSettings, CoolingType } from '@/types';
 import { HOSTING_PROVIDERS } from '@/data';
 import { MapPin, Shield, Check, Globe, Server, Cpu, ArrowUpRight } from 'lucide-react';
 import { formatCurrency } from '@/utils';
-import { useCashback } from '@/context/CashbackContext';
-import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface HostingDirectoryProps {
   settings: AppSettings;
@@ -12,8 +10,6 @@ interface HostingDirectoryProps {
 
 const HostingDirectory: React.FC<HostingDirectoryProps> = ({ settings }) => {
   const isDe = settings.language === 'de';
-  usePageTitle(isDe ? 'ASIC Hosting & Colocation Vergleich' : 'ASIC Hosting & Colocation Directory');
-  const { handleOutboundClick } = useCashback();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [coolingFilter, setCoolingFilter] = useState<'all' | CoolingType>('all');
@@ -293,14 +289,7 @@ const HostingDirectory: React.FC<HostingDirectoryProps> = ({ settings }) => {
               <a
                 href={provider.website}
                 target="_blank"
-                rel="noopener noreferrer nofollow"
-                onClick={(e) =>
-                  handleOutboundClick(e, {
-                    merchantId: provider.id,
-                    merchantName: provider.name,
-                    targetUrl: provider.website,
-                  })
-                }
+                rel="nofollow noopener"
                 className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-semibold px-4 py-2.5 rounded-lg transition-colors whitespace-nowrap"
               >
                 <span>{isDe ? 'Anbieter öffnen' : 'Visit Facility'}</span>

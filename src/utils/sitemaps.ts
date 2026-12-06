@@ -108,7 +108,6 @@ export async function generateSitemapHubsXml(
   const blocks: string[] = [
     renderBilingualUrlPair(origin, '/', '1.0', 'hourly'),
     renderBilingualUrlPair(origin, '/hosting', '0.9', 'daily'),
-    renderBilingualUrlPair(origin, '/scam-protection', '0.9', 'daily'),
     renderBilingualUrlPair(origin, '/solo-mining', '0.9', 'daily'),
   ];
 
