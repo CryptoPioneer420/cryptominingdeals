@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { Miner, Coin, CoolingType, PortfolioItem } from '@/types';
-import { MINERS, COINS } from '@/data';
+import { COINS } from '@/data';
 import { supabase } from '@/lib/supabase';
 import { minerImageUrl } from '@/lib/cloudinary';
 
@@ -24,7 +24,7 @@ interface MinerContextType {
 }
 
 const defaultMinerContext: MinerContextType = {
-  miners: MINERS,
+  miners: [],
   coins: COINS,
   compareList: [],
   portfolio: [],
@@ -128,7 +128,7 @@ async function loadMinersFromSupabase(): Promise<Miner[]> {
 }
 
 export const MinerProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [miners, setMiners] = useState<Miner[]>(MINERS);
+  const [miners, setMiners] = useState<Miner[]>([]);
   const [coins] = useState<Coin[]>(COINS);
   const [isLoading] = useState(false);
   const [lastUpdated] = useState<Date | null>(null);
@@ -189,7 +189,7 @@ export const MinerProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const resetToDefaults = () => {
     if (typeof window !== 'undefined' && confirm('Reset miners to default list?')) {
-      setMiners(MINERS);
+      setMiners([]);
     }
   };
 

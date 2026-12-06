@@ -1,10 +1,4 @@
 export { TRANSLATIONS } from './translations';
 export { COINS } from './coins';
 export { EXCHANGE_RATES } from './exchange-rates';
-export { MINERS } from './miners';
-export { VENDORS } from './vendors';
-export { EVENTS } from './events';
-export { MINING_POOLS, WALLETS, TAX_SOFTWARE } from './resources';
-export { EQUIPMENT } from './equipment';
 export { HOSTING_PROVIDERS } from './hosting-providers';
-export { REPAIR_CENTERS } from './repair-centers';
