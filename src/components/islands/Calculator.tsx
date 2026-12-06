@@ -18,7 +18,6 @@ import {
   type LiveOracleSnapshot,
 } from '@/core/profitability';
 import { HOSTING_PROVIDERS } from '@/data/hosting-providers';
-import { usePageTitle } from '@/hooks/usePageTitle';
 import {
   GLOBAL_PARAMS_EVENT,
   readStoredGlobalParams,
@@ -36,7 +35,6 @@ const Calculator: React.FC<CalculatorProps> = ({
   initialMiner,
   oracleSnapshot = null,
 }) => {
-  usePageTitle('Mining Calculator');
   const t = (key: string) => getTranslation(settings.language, 'calculator', key);
   const [elecCost, setElecCost] = useState(settings.electricityCost);
   const [homeElecBaseline, setHomeElecBaseline] = useState(settings.electricityCost);

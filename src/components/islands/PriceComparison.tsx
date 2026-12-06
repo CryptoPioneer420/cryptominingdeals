@@ -178,7 +178,11 @@ const PriceComparison: React.FC<PriceComparisonProps> = ({
                 <a
                   href={presentation.outboundHref}
                   target="_blank"
-                  rel="noopener noreferrer nofollow"
+                  rel={
+                    presentation.isAffiliateActive
+                      ? 'sponsored nofollow noopener'
+                      : 'nofollow noopener'
+                  }
                   className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-500 transition flex items-center gap-1.5 whitespace-nowrap shadow-sm"
                 >
                   <span>{lang === 'de' ? 'Zum Shop' : 'Visit Store'}</span>

@@ -1,0 +1,35 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+
+Astro.response.status = 500;
+const isDe = Astro.url.pathname.startsWith('/de');
+---
+
+<BaseLayout
+  title={isDe ? '500 — Serverfehler | CryptoMiningDeals' : '500 — Server Error | CryptoMiningDeals'}
+  description={isDe ? 'Unerwarteter Serverfehler beim Laden dieser Seite.' : 'Unexpected server error while rendering this page.'}
+  lang={isDe ? 'de' : 'en'}
+  noindex={true}
+>
+  <section class="max-w-xl mx-auto my-12 bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-8 text-center space-y-4">
+    <p class="text-xs font-mono uppercase tracking-widest text-rose-600 dark:text-rose-400 font-bold">
+      HTTP 500
+    </p>
+    <h1 class="font-display text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+      {isDe ? 'Technischer Fehler aufgetreten' : 'Internal Server Error'}
+    </h1>
+    <p class="text-sm text-[#64748B] dark:text-[#94A3B8]">
+      {isDe
+        ? 'Beim Verarbeiten Ihrer Anfrage ist ein Fehler aufgetreten. Bitte versuchen Sie es später erneut.'
+        : 'An unexpected error occurred while processing your request. Please try again shortly.'}
+    </p>
+    <div class="pt-2 flex flex-wrap justify-center gap-3 text-xs font-mono">
+      <a
+        href={isDe ? '/de' : '/'}
+        class="px-4 py-2 rounded-lg bg-[#0F4C81] hover:bg-[#0B3B66] text-white font-bold transition-colors"
+      >
+        {isDe ? 'Zur Startseite →' : 'Back to Catalog →'}
+      </a>
+    </div>
+  </section>
+</BaseLayout>

@@ -7,8 +7,15 @@ import {
   DEFAULT_ELECTRICITY_COST_USD,
   DEFAULT_POOL_FEE_PCT,
 } from '@/core/profitability';
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from '@/utils/schemaOrg';
 import { HOSTING_PROVIDERS } from '@/data';
 import type { AppSettings } from '@/types';
+
+const siteOrigin = Astro.site?.origin ?? 'https://cryptominingdeals.com';
+const homeJsonLd = [
+  buildOrganizationJsonLd(siteOrigin),
+  buildWebSiteJsonLd(siteOrigin, 'en'),
+];
 
 const runtimeEnv = Astro.locals?.runtime?.env;
 const [allCatalogMiners, oracleSnapshot] = await Promise.all([
@@ -28,8 +35,9 @@ const defaultSettings: AppSettings = {
 
 <BaseLayout
   title="CryptoMiningDeals — Nordic Clean Infrastructure & ASIC Fleet Registry"
-  description={`Compare ${allCatalogMiners.length} ASIC miners, thermodynamic efficiency, global colocation facilities, and vendor scam-protection audits.`}
+  description={`Compare ${allCatalogMiners.length} ASIC miners, thermodynamic efficiency, global colocation facilities, and vendor verification.`}
   lang="en"
+  jsonLd={homeJsonLd}
 >
   <div class="space-y-10">
     <!-- Variant 3 Editorial Hero: Polestar / Ørsted Architectural Simplicity -->

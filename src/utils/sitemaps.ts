@@ -68,10 +68,17 @@ function renderBilingualUrlPair(
   origin: string,
   enPath: string,
   priority = '0.8',
-  changefreq = 'daily'
+  changefreq = 'daily',
+  customDePath?: string
 ): string {
   const cleanEnPath = enPath.startsWith('/') ? enPath : `/${enPath}`;
-  const dePath = cleanEnPath === '/' ? '/de' : `/de${cleanEnPath}`;
+  const dePath = customDePath
+    ? customDePath.startsWith('/')
+      ? customDePath
+      : `/${customDePath}`
+    : cleanEnPath === '/'
+    ? '/de'
+    : `/de${cleanEnPath}`;
   const enUrl = `${origin}${cleanEnPath}`;
   const deUrl = `${origin}${dePath}`;
 
@@ -107,8 +114,20 @@ export async function generateSitemapHubsXml(
 
   const blocks: string[] = [
     renderBilingualUrlPair(origin, '/', '1.0', 'hourly'),
+    renderBilingualUrlPair(origin, '/investment-calculator', '0.9', 'daily'),
     renderBilingualUrlPair(origin, '/hosting', '0.9', 'daily'),
     renderBilingualUrlPair(origin, '/solo-mining', '0.9', 'daily'),
+    renderBilingualUrlPair(origin, '/imprint', '0.5', 'monthly', '/de/impressum'),
+    renderBilingualUrlPair(origin, '/privacy', '0.5', 'monthly', '/de/datenschutz'),
+    renderBilingualUrlPair(
+      origin,
+      '/affiliate-disclosure',
+      '0.5',
+      'monthly',
+      '/de/affiliate-offenlegung'
+    ),
+    renderBilingualUrlPair(origin, '/methodology', '0.6', 'monthly', '/de/methodik'),
+    renderBilingualUrlPair(origin, '/bot', '0.5', 'monthly', '/de/bot'),
   ];
 
   for (const brand of brandSlugs) {

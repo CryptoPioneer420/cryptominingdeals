@@ -16,21 +16,52 @@ const btcDifficulty = oracleUsable ? oracleSnapshot?.btc.difficulty ?? null : nu
 const allDevices = await getSoloMiningDevices(btcDifficulty, runtimeEnv);
 const entry = allDevices.find((d) => d.slug.toLowerCase() === device.toLowerCase());
 
-if (!entry) {
-  return Astro.redirect('/solo-mining');
+const isNotFound = !entry;
+if (isNotFound) {
+  Astro.response.status = 404;
 }
 
-const odds = entry.soloOdds;
+const odds = entry?.soloOdds ?? null;
 const oneInYears = odds ? 1 / odds.yearlyBlockProbability : null;
 ---
 
 <BaseLayout
-  title={`${entry.name} Solo-Mining Odds (Poisson -Math.expm1)`}
-  description={`Exact Poisson block probabilities for ${entry.name} (${entry.hashrateThs} TH/s) at live Bitcoin difficulty${btcDifficulty ? ` ${btcDifficulty}` : ''}.`}
+  title={
+    entry
+      ? `${entry.name} Solo-Mining Odds (Poisson -Math.expm1)`
+      : '404 — Solo-Mining Device Not Found | CryptoMiningDeals'
+  }
+  description={
+    entry
+      ? `Exact Poisson block probabilities for ${entry.name} (${entry.hashrateThs} TH/s) at live Bitcoin difficulty${btcDifficulty ? ` ${btcDifficulty}` : ''}.`
+      : 'The requested solo-mining device does not exist.'
+  }
   lang="en"
-  alternatePathEn={`/solo-mining/${entry.slug}`}
-  alternatePathDe={`/de/solo-mining/${entry.slug}`}
+  alternatePathEn={entry ? `/solo-mining/${entry.slug}` : `/solo-mining/${device}`}
+  alternatePathDe={entry ? `/de/solo-mining/${entry.slug}` : `/de/solo-mining/${device}`}
+  noindex={isNotFound}
 >
+  {!entry ? (
+    <section class="max-w-xl mx-auto my-12 bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-8 text-center space-y-4">
+      <p class="text-xs font-mono uppercase tracking-widest text-rose-600 dark:text-rose-400 font-bold">
+        HTTP 404
+      </p>
+      <h1 class="font-display text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        Solo-Mining Device Not Found
+      </h1>
+      <p class="text-sm text-[#64748B] dark:text-[#94A3B8]">
+        No solo-mining hardware matches slug <code>{device}</code>.
+      </p>
+      <div class="pt-2">
+        <a
+          href="/solo-mining"
+          class="inline-block px-4 py-2 rounded-lg bg-[#0F4C81] hover:bg-[#0B3B66] text-white text-xs font-mono font-bold transition-colors"
+        >
+          Back to Solo Mining →
+        </a>
+      </div>
+    </section>
+  ) : (
   <article class="space-y-6">
     <nav class="text-xs font-mono text-slate-400 flex items-center gap-2">
       <a href="/solo-mining" class="hover:text-emerald-400 transition-colors">Solo Mining</a>
@@ -116,4 +147,5 @@ const oneInYears = odds ? 1 / odds.yearlyBlockProbability : null;
       initialStatus={oracleSnapshot ? 'fresh' : 'offline'}
     />
   </article>
+  )}
 </BaseLayout>

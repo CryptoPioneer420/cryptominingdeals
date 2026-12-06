@@ -63,3 +63,64 @@ export function buildConditionalProductJsonLd(
     },
   };
 }
+
+export interface BreadcrumbSchemaInputItem {
+  label: string;
+  href?: string;
+}
+
+function normalizeOrigin(siteOrigin = 'https://cryptominingdeals.com'): string {
+  return siteOrigin.endsWith('/') ? siteOrigin.slice(0, -1) : siteOrigin;
+}
+
+export function buildOrganizationJsonLd(
+  siteOrigin = 'https://cryptominingdeals.com'
+): Record<string, unknown> {
+  const origin = normalizeOrigin(siteOrigin);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'CryptoMiningDeals',
+    url: origin,
+    logo: `${origin}/og-default.png`,
+  };
+}
+
+export function buildWebSiteJsonLd(
+  siteOrigin = 'https://cryptominingdeals.com',
+  lang: 'en' | 'de' = 'en'
+): Record<string, unknown> {
+  const origin = normalizeOrigin(siteOrigin);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'CryptoMiningDeals',
+    url: lang === 'de' ? `${origin}/de` : origin,
+    inLanguage: lang,
+  };
+}
+
+export function buildBreadcrumbListJsonLd(
+  items: BreadcrumbSchemaInputItem[],
+  siteOrigin = 'https://cryptominingdeals.com',
+  currentUrl?: string
+): Record<string, unknown> {
+  const origin = normalizeOrigin(siteOrigin);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((entry, idx) => {
+      const resolvedUrl = entry.href
+        ? entry.href.startsWith('http')
+          ? entry.href
+          : `${origin}${entry.href.startsWith('/') ? '' : '/'}${entry.href}`
+        : currentUrl ?? origin;
+      return {
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: entry.label,
+        item: resolvedUrl,
+      };
+    }),
+  };
+}

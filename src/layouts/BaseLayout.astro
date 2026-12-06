@@ -25,11 +25,18 @@ import {
 import GlobalParamBar from '@/components/islands/GlobalParamBar';
 
 const runtimeEnv = Astro.locals?.runtime?.env;
-const [oracleSnapshot, allCatalogMiners] = await Promise.all([
-  getLatestOracleSnapshot(runtimeEnv),
-  getAllCatalogMiners(runtimeEnv),
-]);
-const catalogCount = allCatalogMiners.length;
+let oracleSnapshot: Awaited<ReturnType<typeof getLatestOracleSnapshot>> = null;
+let catalogCount = 0;
+try {
+  const [snap, allCatalogMiners] = await Promise.all([
+    getLatestOracleSnapshot(runtimeEnv),
+    getAllCatalogMiners(runtimeEnv),
+  ]);
+  oracleSnapshot = snap;
+  catalogCount = allCatalogMiners.length;
+} catch (err) {
+  console.error('[BaseLayout] Failed loading layout oracle/catalog state:', err);
+}
 const snapshotFreshness = evaluateSnapshotFreshness(oracleSnapshot?.fetchedAtIso);
 const oracleUsable =
   oracleSnapshot !== null &&
@@ -66,6 +73,7 @@ interface Props {
   alternatePathEn?: string;
   alternatePathDe?: string;
   noindex?: boolean;
+  ogImage?: string;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[] | null;
 }
 
@@ -77,10 +85,16 @@ const {
   alternatePathEn,
   alternatePathDe,
   noindex = false,
+  ogImage,
   jsonLd,
 } = Astro.props;
 
 const siteOrigin = Astro.site?.origin ?? 'https://cryptominingdeals.com';
+const resolvedOgImage = ogImage
+  ? ogImage.startsWith('http')
+    ? ogImage
+    : `${siteOrigin}${ogImage.startsWith('/') ? '' : '/'}${ogImage}`
+  : `${siteOrigin}/og-default.png`;
 const pathname = Astro.url.pathname;
 
 const cleanPath = pathname.replace(/^\/de(?=\/|$)/, '') || '/';
@@ -117,12 +131,20 @@ const isSoloActive = cleanPath.startsWith('/solo-mining');
     <link rel="alternate" hreflang="de" href={deUrl} />
     <link rel="alternate" hreflang="x-default" href={enUrl} />
 
-    <!-- OpenGraph -->
+    <!-- OpenGraph & Twitter Cards -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CryptoMiningDeals" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={resolvedCanonical} />
     <meta property="og:locale" content={lang === 'de' ? 'de_DE' : 'en_US'} />
+    <meta property="og:image" content={resolvedOgImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={resolvedOgImage} />
 
     <!-- Self-hosted Fonts via @fontsource (Plus Jakarta Sans, Space Grotesk, JetBrains Mono; font-display: swap) -->
 
@@ -332,10 +354,99 @@ const isSoloActive = cleanPath.startsWith('/solo-mining');
           </nav>
         </div>
 
-        <!-- Global Controls & Tactile Light/Dark Switch -->
-        <GlobalParamBar client:load lang={lang} enUrl={enUrl} deUrl={deUrl} />
+        <!-- Global Controls & Mobile Menu Trigger -->
+        <div class="flex items-center gap-2">
+          <GlobalParamBar client:load lang={lang} enUrl={enUrl} deUrl={deUrl} />
+          <button
+            id="mobile-nav-toggle"
+            type="button"
+            class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border nordic-border bg-[#F6F8F7] dark:bg-[#0B1118] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#0F4C81] focus:outline-none focus:ring-2 focus:ring-[#0F4C81]"
+            aria-expanded="false"
+            aria-controls="mobile-nav-drawer"
+            aria-label={lang === 'de' ? 'Navigationsmenü umschalten' : 'Toggle navigation menu'}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+        </div>
       </div>
+
+      <!-- Keyboard-Accessible Mobile Navigation Drawer -->
+      <nav
+        id="mobile-nav-drawer"
+        aria-label={lang === 'de' ? 'Mobile Navigation' : 'Mobile Navigation'}
+        class="hidden lg:hidden border-t nordic-border bg-white dark:bg-[#131C26] px-4 py-3 space-y-1 text-sm font-medium text-[#334155] dark:text-slate-200"
+      >
+        <a
+          href={lang === 'de' ? '/de' : '/'}
+          class={`flex items-center justify-between px-3 py-2 rounded-lg transition-colors ${
+            isCatalogActive
+              ? 'bg-[#E8F1F8] dark:bg-[#0B1118] text-[#0F4C81] dark:text-[#38BDF8] font-bold'
+              : 'hover:bg-[#F6F8F7] dark:hover:bg-[#0B1118]'
+          }`}
+        >
+          <span>{lang === 'de' ? 'Hardware-Katalog' : 'Hardware Catalog'}</span>
+          <span class="text-[11px] font-mono px-1.5 py-0.5 rounded border nordic-border">
+            {catalogCount}
+          </span>
+        </a>
+        <a
+          href={`${langPrefix}/investment-calculator`}
+          class={`block px-3 py-2 rounded-lg transition-colors ${
+            isOptimizerActive
+              ? 'bg-[#E8F1F8] dark:bg-[#0B1118] text-[#0F4C81] dark:text-[#38BDF8] font-bold'
+              : 'hover:bg-[#F6F8F7] dark:hover:bg-[#0B1118]'
+          }`}
+        >
+          {lang === 'de' ? 'CapEx & ROI Optimizer' : 'CapEx & ROI Optimizer'}
+        </a>
+        <a
+          href={`${langPrefix}/hosting`}
+          class={`block px-3 py-2 rounded-lg transition-colors ${
+            isHostingActive
+              ? 'bg-[#E8F1F8] dark:bg-[#0B1118] text-[#0F4C81] dark:text-[#38BDF8] font-bold'
+              : 'hover:bg-[#F6F8F7] dark:hover:bg-[#0B1118]'
+          }`}
+        >
+          {lang === 'de' ? 'Colocation & Hosting' : 'Verified Colocation'}
+        </a>
+        <a
+          href={`${langPrefix}/solo-mining`}
+          class={`block px-3 py-2 rounded-lg transition-colors ${
+            isSoloActive
+              ? 'bg-[#E8F1F8] dark:bg-[#0B1118] text-[#0F4C81] dark:text-[#38BDF8] font-bold'
+              : 'hover:bg-[#F6F8F7] dark:hover:bg-[#0B1118]'
+          }`}
+        >
+          {lang === 'de' ? 'Solo-Mining' : 'Solo Mining'}
+        </a>
+      </nav>
     </header>
+
+    <script is:inline>
+      (function () {
+        var btn = document.getElementById('mobile-nav-toggle');
+        var drawer = document.getElementById('mobile-nav-drawer');
+        if (!btn || !drawer) return;
+        function setOpen(open) {
+          drawer.classList.toggle('hidden', !open);
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        btn.addEventListener('click', function () {
+          var isOpen = btn.getAttribute('aria-expanded') === 'true';
+          setOpen(!isOpen);
+        });
+        document.addEventListener('keydown', function (evt) {
+          if (evt.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') {
+            setOpen(false);
+            btn.focus();
+          }
+        });
+      })();
+    </script>
 
     <main class="flex-1 max-w-[1520px] w-full mx-auto px-4 sm:px-6 py-8">
       <slot />

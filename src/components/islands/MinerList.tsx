@@ -15,7 +15,6 @@ import {
 } from '@/core/profitability';
 import { ALTCOIN_PROFIT_DISABLED_NOTICE } from '@/config/gates';
 import { useMiners } from '@/context/MinerContext';
-import { usePageTitle } from '@/hooks/usePageTitle';
 import { useWatchlist } from '@/context/WatchlistContext';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -47,7 +46,6 @@ const MinerList: React.FC<MinerListProps> = ({
   catalogMiners,
   oracleSnapshot = null,
 }) => {
-  usePageTitle('ASIC Miners');
   const [categoryFilter, setCategoryFilter] = useState<CoolingType | null>(initialCoolingFilter);
   const t = (key: string) => getTranslation(settings.language, 'miners', key);
   const tc = (key: string) => getTranslation(settings.language, 'categories', key);

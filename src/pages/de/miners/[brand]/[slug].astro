@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/astro/Breadcrumbs.astro';
 import Calculator from '@/components/islands/Calculator';
 import PriceComparison from '@/components/islands/PriceComparison';
 import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
@@ -16,7 +17,10 @@ import {
   DEFAULT_ELECTRICITY_COST_USD,
   DEFAULT_POOL_FEE_PCT,
 } from '@/core/profitability';
-import { buildConditionalProductJsonLd } from '@/utils/schemaOrg';
+import {
+  buildConditionalProductJsonLd,
+  buildBreadcrumbListJsonLd,
+} from '@/utils/schemaOrg';
 import {
   isAlgorithmProfitLaneEnabled,
   ALTCOIN_PROFIT_DISABLED_NOTICE,
@@ -28,6 +32,7 @@ const { brand = 'bitmain', slug = '' } = Astro.params;
 const runtimeEnv = Astro.locals?.runtime?.env;
 const miner = await getMinerByBrandAndSlug(brand, slug, runtimeEnv);
 
+let isNotFound = false;
 if (!miner) {
   const redirectTarget = await getSlugRedirect(brand, slug, runtimeEnv);
   if (redirectTarget) {
@@ -36,26 +41,47 @@ if (!miner) {
       301
     );
   }
-  return Astro.redirect(`/de/miners/${brand}`);
+  isNotFound = true;
+  Astro.response.status = 404;
 }
 
-const oracleSnapshot = await getLatestOracleSnapshot(runtimeEnv);
+const oracleSnapshot = !isNotFound ? await getLatestOracleSnapshot(runtimeEnv) : null;
 const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
-const offers = getOffersForMiner(miner);
+const offers = miner ? getOffersForMiner(miner) : [];
 const siteOrigin = Astro.site?.origin ?? 'https://cryptominingdeals.com';
 const canonicalUrl = `${siteOrigin}/de/miners/${brand}/${slug}`;
 
-const productJsonLd = buildConditionalProductJsonLd({
-  name: miner.name,
-  brand: miner.manufacturer,
-  description: miner.description,
-  imageUrl: miner.imageUrl,
-  sku: miner.id,
-  url: canonicalUrl,
-  offers,
-});
+const productJsonLd = miner
+  ? buildConditionalProductJsonLd({
+      name: miner.name,
+      brand: miner.manufacturer,
+      description: miner.description,
+      imageUrl: miner.imageUrl,
+      sku: miner.id,
+      url: canonicalUrl,
+      offers,
+    })
+  : null;
 
-const profitLaneEnabled = isAlgorithmProfitLaneEnabled(miner.algorithm);
+const breadcrumbItems = miner
+  ? [
+      { label: 'Katalog', href: '/de' },
+      { label: miner.manufacturer, href: `/de/miners/${brand}` },
+      { label: miner.name },
+    ]
+  : [];
+
+const breadcrumbJsonLd = miner
+  ? buildBreadcrumbListJsonLd(breadcrumbItems, siteOrigin, canonicalUrl)
+  : null;
+
+const combinedJsonLd = breadcrumbJsonLd
+  ? productJsonLd
+    ? [breadcrumbJsonLd, productJsonLd]
+    : breadcrumbJsonLd
+  : null;
+
+const profitLaneEnabled = miner ? isAlgorithmProfitLaneEnabled(miner.algorithm) : false;
 const defaultSettingsDe: AppSettings = {
   electricityCost: DEFAULT_ELECTRICITY_COST_USD,
   currency: 'USD',
@@ -64,14 +90,16 @@ const defaultSettingsDe: AppSettings = {
   poolFee: DEFAULT_POOL_FEE_PCT,
 };
 
-const profitResult = evaluateMinerSnapshotProfitability(
-  miner,
-  oracleSnapshot,
-  defaultSettingsDe.electricityCost,
-  defaultSettingsDe.currency,
-  defaultSettingsDe.poolFee ?? DEFAULT_POOL_FEE_PCT
-);
-const calculable = profitResult.status === 'ok';
+const profitResult = miner
+  ? evaluateMinerSnapshotProfitability(
+      miner,
+      oracleSnapshot,
+      defaultSettingsDe.electricityCost,
+      defaultSettingsDe.currency,
+      defaultSettingsDe.poolFee ?? DEFAULT_POOL_FEE_PCT
+    )
+  : null;
+const calculable = profitResult?.status === 'ok';
 
 const formatFlowRate = (flow?: number | [number, number]) => {
   if (typeof flow === 'number') return `${flow} L/min`;
@@ -81,31 +109,53 @@ const formatFlowRate = (flow?: number | [number, number]) => {
 
 const formatInletTemp = (range?: [number, number]) => {
   if (Array.isArray(range) && range.length === 2) return `${range[0]}–${range[1]} °C`;
-  return miner.temperature ?? 'Nicht spezifiziert';
+  return miner?.temperature ?? 'Nicht spezifiziert';
 };
 ---
 
 <BaseLayout
-  title={`${miner.name} — Technisches Datenblatt, Rentabilität & Händler-Angebote`}
-  description={`${miner.name} (${miner.hashrate} ${miner.hashrateUnit}, ${miner.power}W, ${miner.algorithm}) technisches Datenblatt, ROI-Rechner und Gesamtkosten-Vergleich.`}
+  title={
+    miner
+      ? `${miner.name} — Technisches Datenblatt, Rentabilität & Händler-Angebote`
+      : '404 — ASIC-Miner nicht gefunden | CryptoMiningDeals'
+  }
+  description={
+    miner
+      ? `${miner.name} (${miner.hashrate} ${miner.hashrateUnit}, ${miner.power}W, ${miner.algorithm}) technisches Datenblatt, ROI-Rechner und Gesamtkosten-Vergleich.`
+      : 'Das angeforderte ASIC-Miner-Modell existiert nicht in unserem Katalog.'
+  }
   lang="de"
   canonicalUrl={canonicalUrl}
   alternatePathEn={`/miners/${brand}/${slug}`}
   alternatePathDe={`/de/miners/${brand}/${slug}`}
-  jsonLd={productJsonLd}
+  noindex={isNotFound}
+  jsonLd={combinedJsonLd}
 >
+  {!miner || !profitResult ? (
+    <section class="max-w-xl mx-auto my-12 bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-8 text-center space-y-4">
+      <p class="text-xs font-mono uppercase tracking-widest text-rose-600 dark:text-rose-400 font-bold">
+        HTTP 404
+      </p>
+      <h1 class="font-display text-3xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        ASIC-Miner nicht gefunden
+      </h1>
+      <p class="text-sm text-[#64748B] dark:text-[#94A3B8]">
+        Unter dem Pfad <code>/de/miners/{brand}/{slug}</code> wurde kein Gerät gefunden.
+      </p>
+      <div class="pt-2">
+        <a
+          href="/de"
+          class="inline-block px-4 py-2 rounded-lg bg-[#0F4C81] hover:bg-[#0B3B66] text-white text-xs font-mono font-bold transition-colors"
+        >
+          Zum Katalog →
+        </a>
+      </div>
+    </section>
+  ) : (
   <article class="space-y-8">
     <!-- Top Breadcrumb & Action Bar -->
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
-      <nav aria-label="Breadcrumb" class="text-xs font-mono text-slate-400 flex items-center gap-2">
-        <a href="/de" class="hover:text-emerald-400 transition-colors">Katalog</a>
-        <span class="text-slate-600">/</span>
-        <a href={`/de/miners/${brand}`} class="hover:text-emerald-400 transition-colors">
-          {miner.manufacturer}
-        </a>
-        <span class="text-slate-600">/</span>
-        <span class="text-slate-200 font-semibold">{miner.name}</span>
-      </nav>
+      <Breadcrumbs items={breadcrumbItems} />
 
       <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
         <a
@@ -597,4 +647,5 @@ const formatInletTemp = (range?: [number, number]) => {
       </aside>
     </div>
   </article>
+  )}
 </BaseLayout>
