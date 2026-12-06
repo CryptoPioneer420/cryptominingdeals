@@ -1,22 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { config as loadDotenv } from 'dotenv';
 import { describe, it, expect } from 'vitest';
 import {
   PRODUCTION_RELEASE,
   PUBLIC_LIVE_PUBLISH,
   PUBLIC_RENDER_VENDOR_LABELS,
   ORACLE_POLLING_MODE,
-  ALTCOIN_PROFIT_DISABLED_NOTICE,
   evaluateAdminPreviewRequest,
 } from '../src/config/gates';
 import { runSeedValidationBatch } from '../scripts/seed-supabase-v2';
-import { buildOfflineFixtureOracleSnapshot } from '../scripts/run-oracle-snapshot';
 import {
   getAllCatalogMiners,
   getMinerByBrandAndSlug,
   getLatestOracleSnapshot,
   evaluateMinerSnapshotProfitability,
 } from '../src/lib/catalog';
+import type { LiveOracleSnapshot } from '../src/core/profitability';
 import {
   validateHydroContract,
   clearQuarantineLog,
@@ -29,6 +29,49 @@ import {
   generateSitemapModelsXml,
   generateSitemapSoloXml,
 } from '../src/utils/sitemaps';
+
+loadDotenv({ path: path.resolve(process.cwd(), '.env.local') });
+const hasSupabaseEnv = Boolean(
+  (process.env.SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL) &&
+    (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.PUBLIC_SUPABASE_ANON_KEY)
+);
+
+function buildTestOracleSnapshot(): LiveOracleSnapshot {
+  const nowIso = new Date().toISOString();
+  return {
+    snapshotId: 'test-snapshot-live-shape',
+    mode: 'LIVE_CRON',
+    fetchedAtIso: nowIso,
+    sourceUpdatedAtIso: nowIso,
+    freshnessStatus: 'fresh',
+    responseSha256: 'a'.repeat(64),
+    btc: {
+      priceUsd: 90000,
+      difficulty: 110_000_000_000_000,
+      blockReward: 3.125,
+      blockHeight: 922371,
+      blockHash: '00000000000000000001abc',
+      source: 'mempool.space+coingecko',
+    },
+    ltc: {
+      priceUsd: 95,
+      difficulty: 80_000_000,
+      blockReward: 6.25,
+      blockHeight: 2800000,
+      source: 'litecoinspace+coingecko',
+    },
+    doge: {
+      priceUsd: 0.25,
+      difficulty: 30_000_000,
+      blockReward: 10000,
+      blockHeight: 6445352,
+      source: 'blockcypher_bits+coingecko',
+    },
+    fxRates: { USD: 1, EUR: 0.92, GBP: 0.79, CNY: 7.25 },
+    fxSource: 'frankfurter_ecb',
+    fxUpdatedAtIso: nowIso,
+  };
+}
 
 describe('Phase 1.6 & 1.7 Data Wiring, F04 457/457 Validation, Sitemaps & Staging Guard', () => {
   describe('1. F04 Batch Dry-Run over 457 Miners & 32 Vendors (seed-supabase-v2.ts)', () => {
@@ -140,92 +183,103 @@ describe('Phase 1.6 & 1.7 Data Wiring, F04 457/457 Validation, Sitemaps & Stagin
     });
   });
 
-  describe('3. Single-Shot Oracle Snapshot Ingest (run-oracle-snapshot.ts)', () => {
-    it('generates a complete F03-verified snapshot with SHA-256 hashes, block heights, and freshness metadata', () => {
-      const snapshot = buildOfflineFixtureOracleSnapshot();
-      expect(snapshot.mode).toBe('OFFLINE_FIXTURE');
-      expect(snapshot.response_sha256).toMatch(/^[a-f0-9]{64}$/);
-      expect(snapshot.block_height).toBe(922371);
-      expect(snapshot.freshness_status).toBe('fresh');
-
-      expect(snapshot.prices.BTC.status).toBe('fresh');
-      expect(snapshot.prices.BTC.priceUsd).toBe(69450);
-      expect(snapshot.networks.BTC.difficulty).toBe(148364561003867.4);
-
-      expect(snapshot.prices.LTC.status).toBe('fresh');
-      expect(snapshot.networks.LTC.status).toBe('fresh');
-
-      expect(snapshot.prices.DOGE.status).toBe('fresh');
-      expect(snapshot.networks.DOGE.status).toBe('fresh');
-      expect(snapshot.networks.DOGE.blockHeight).toBe(6445352);
-
-      const loadedFromCatalog = getLatestOracleSnapshot();
-      expect(loadedFromCatalog.snapshot_id).toBe(snapshot.snapshot_id);
-      expect(loadedFromCatalog.response_sha256).toBe(snapshot.response_sha256);
-    });
+  describe('3. Live Oracle Snapshot Read & Profitability Evaluation', () => {
+    it.skipIf(!hasSupabaseEnv)(
+      'loads a live oracle snapshot from Supabase via getLatestOracleSnapshot()',
+      async () => {
+        const loadedFromCatalog = await getLatestOracleSnapshot();
+        expect(loadedFromCatalog).not.toBeNull();
+        expect(loadedFromCatalog!.responseSha256).toMatch(/^[a-f0-9]{64}$/);
+        expect(loadedFromCatalog!.btc.priceUsd).toBeGreaterThan(0);
+        expect(loadedFromCatalog!.btc.difficulty).toBeGreaterThan(0);
+        expect(loadedFromCatalog!.ltc.priceUsd).toBeGreaterThan(0);
+        expect(loadedFromCatalog!.doge.priceUsd).toBeGreaterThan(0);
+      }
+    );
   });
 
   describe('4. Catalog Wiring & PDP Route Evaluation (457/457 Valid Miners)', () => {
-    it('exposes all 457 F04-valid miners in getAllCatalogMiners() including ipollo-g1-mini', () => {
-      const catalogMiners = getAllCatalogMiners();
-      expect(catalogMiners.length).toBe(457);
-      const ipollo = catalogMiners.find((m) => m.id === 'ipollo-g1-mini');
-      expect(ipollo).toBeDefined();
-      expect(ipollo!.f04Validation.valid).toBe(true);
-    });
+    it.skipIf(!hasSupabaseEnv)(
+      'exposes all 457 F04-valid miners in getAllCatalogMiners() including ipollo-g1-mini',
+      async () => {
+        const catalogMiners = await getAllCatalogMiners();
+        expect(catalogMiners.length).toBe(457);
+        const ipollo = catalogMiners.find((m) => m.id === 'ipollo-g1-mini');
+        expect(ipollo).toBeDefined();
+        expect(ipollo!.f04Validation.valid).toBe(true);
+      }
+    );
 
-    it('evaluates SHA-256 Hydro Miner (Antminer S21e XP Hyd 3U) with F04 cooling specs and F03 snapshot yield', () => {
-      const hydroMiner = getMinerByBrandAndSlug('bitmain', 'antminer-s21e-xp-hyd-3u');
-      expect(hydroMiner).toBeDefined();
-      expect(hydroMiner!.cooling).toBe('Hydro');
-      expect(hydroMiner!.cooling_infra_spec?.cooling_type).toBe('hydro');
-      expect(hydroMiner!.cooling_infra_spec?.pue_overhead_factor).toBe(0.05);
-      expect(hydroMiner!.cooling_infra_spec?.dry_cooler_or_cdu_required).toBe(true);
-      expect(hydroMiner!.cooling_infra_spec?.voltage).toBe('380-415V');
-      expect(hydroMiner!.cooling_infra_spec?.inlet_temp_range_c).toEqual([20, 50]);
-      expect(hydroMiner!.cooling_infra_spec?.flow_rate_l_min).toEqual([8, 12]);
+    it.skipIf(!hasSupabaseEnv)(
+      'evaluates SHA-256 Hydro Miner (Antminer S21e XP Hyd 3U) with F04 cooling specs and single-kernel profitability',
+      async () => {
+        const hydroMiner = await getMinerByBrandAndSlug('bitmain', 'antminer-s21e-xp-hyd-3u');
+        expect(hydroMiner).toBeDefined();
+        expect(hydroMiner!.cooling).toBe('Hydro');
+        expect(hydroMiner!.cooling_infra_spec?.cooling_type).toBe('hydro');
+        expect(hydroMiner!.cooling_infra_spec?.pue_overhead_factor).toBe(0.05);
+        expect(hydroMiner!.cooling_infra_spec?.dry_cooler_or_cdu_required).toBe(true);
+        expect(hydroMiner!.cooling_infra_spec?.voltage).toBe('380-415V');
+        expect(hydroMiner!.cooling_infra_spec?.inlet_temp_range_c).toEqual([20, 50]);
+        expect(hydroMiner!.cooling_infra_spec?.flow_rate_l_min).toEqual([8, 12]);
 
-      const evalRes = evaluateMinerSnapshotProfitability(hydroMiner!, 0.08, 0.015);
-      expect(evalRes.profitability.calculable).toBe(true);
-      expect(evalRes.profitability.calculationMode).toBe('btc_sha256');
-      expect(evalRes.profitability.coinsPerDay.BTC).toBeGreaterThan(0);
-      expect(evalRes.profitability.currentNetProfit).not.toBeNull();
-      expect(evalRes.provenance.blockHeight).toBe(922371);
-    });
+        const evalRes = evaluateMinerSnapshotProfitability(
+          hydroMiner!,
+          buildTestOracleSnapshot(),
+          0.08,
+          'USD',
+          1.5
+        );
+        expect(evalRes.status).toBe('ok');
+        expect(evalRes.calculationMode).toBe('btc_sha256');
+        expect(evalRes.coinsPerDay.BTC).toBeGreaterThan(0);
+        expect(evalRes.netProfitPerDay).not.toBeNull();
+      }
+    );
 
-    it('evaluates Scrypt Miner (Antminer L9 17Gh) with merged LTC + DOGE snapshot yield', () => {
-      const scryptMiner = getMinerByBrandAndSlug('bitmain', 'antminer-l9-17gh');
-      expect(scryptMiner).toBeDefined();
-      const evalRes = evaluateMinerSnapshotProfitability(scryptMiner!, 0.08, 0.015);
-      expect(evalRes.profitability.calculable).toBe(true);
-      expect(evalRes.profitability.calculationMode).toBe('scrypt_merged_ltc_doge');
-      expect(evalRes.profitability.coinsPerDay.LTC).toBeGreaterThan(0);
-      expect(evalRes.profitability.coinsPerDay.DOGE).toBeGreaterThan(0);
-      expect(evalRes.profitability.currentNetProfit).not.toBeNull();
-      expect(evalRes.provenance.blockHeight).toBe(6445352);
-    });
+    it.skipIf(!hasSupabaseEnv)(
+      'evaluates Scrypt Miner (Antminer L9 17Gh) with merged LTC + DOGE yield',
+      async () => {
+        const scryptMiner = await getMinerByBrandAndSlug('bitmain', 'antminer-l9-17gh');
+        expect(scryptMiner).toBeDefined();
+        const evalRes = evaluateMinerSnapshotProfitability(
+          scryptMiner!,
+          buildTestOracleSnapshot(),
+          0.08,
+          'USD',
+          1.5
+        );
+        expect(evalRes.status).toBe('ok');
+        expect(evalRes.calculationMode).toBe('scrypt_merged_ltc_doge');
+        expect(evalRes.coinsPerDay.LTC).toBeGreaterThan(0);
+        expect(evalRes.coinsPerDay.DOGE).toBeGreaterThan(0);
+        expect(evalRes.netProfitPerDay).not.toBeNull();
+      }
+    );
 
-    it('strictly disables profitability and returns ALTCOIN_PROFIT_DISABLED_NOTICE for Goldshell AE-BOX II (zkSNARK) and Antminer Z15 (Equihash)', () => {
-      const aleoMiner = getMinerByBrandAndSlug('goldshell', 'ae-box-ii');
-      expect(aleoMiner).toBeDefined();
-      expect(aleoMiner!.algorithm).toBe('zkSNARK');
-      const aleoEval = evaluateMinerSnapshotProfitability(aleoMiner!, 0.08, 0.015);
-      expect(aleoEval.profitability.calculable).toBe(false);
-      expect(aleoEval.profitability.currentNetProfit).toBeNull();
-      expect(aleoEval.profitability.breakEvenElectricity).toBeNull();
-      expect(aleoEval.profitability.roiDays).toBeNull();
-      expect(aleoEval.profitability.disabledNoticeDe).toBe(ALTCOIN_PROFIT_DISABLED_NOTICE.de);
+    it.skipIf(!hasSupabaseEnv)(
+      'strictly returns unsupported (null outputs) for Goldshell AE-BOX II (zkSNARK) and Antminer Z15 (Equihash)',
+      async () => {
+        const snapshot = buildTestOracleSnapshot();
+        const aleoMiner = await getMinerByBrandAndSlug('goldshell', 'ae-box-ii');
+        expect(aleoMiner).toBeDefined();
+        expect(aleoMiner!.algorithm).toBe('zkSNARK');
+        const aleoEval = evaluateMinerSnapshotProfitability(aleoMiner!, snapshot, 0.08, 'USD', 1.5);
+        expect(aleoEval.status).toBe('unsupported');
+        expect(aleoEval.netProfitPerDay).toBeNull();
+        expect(aleoEval.breakEvenElectricityUsdPerKwh).toBeNull();
+        expect(aleoEval.roiDays).toBeNull();
 
-      const zecMiner = getMinerByBrandAndSlug('bitmain', 'antminer-z15');
-      expect(zecMiner).toBeDefined();
-      expect(zecMiner!.algorithm).toBe('Equihash');
-      const zecEval = evaluateMinerSnapshotProfitability(zecMiner!, 0.08, 0.015);
-      expect(zecEval.profitability.calculable).toBe(false);
-      expect(zecEval.profitability.currentNetProfit).toBeNull();
-      expect(zecEval.profitability.breakEvenElectricity).toBeNull();
-      expect(zecEval.profitability.roiDays).toBeNull();
-      expect(zecEval.profitability.disabledNoticeDe).toBe(ALTCOIN_PROFIT_DISABLED_NOTICE.de);
-    });
+        const zecMiner = await getMinerByBrandAndSlug('bitmain', 'antminer-z15');
+        expect(zecMiner).toBeDefined();
+        expect(zecMiner!.algorithm).toBe('Equihash');
+        const zecEval = evaluateMinerSnapshotProfitability(zecMiner!, snapshot, 0.08, 'USD', 1.5);
+        expect(zecEval.status).toBe('unsupported');
+        expect(zecEval.netProfitPerDay).toBeNull();
+        expect(zecEval.breakEvenElectricityUsdPerKwh).toBeNull();
+        expect(zecEval.roiDays).toBeNull();
+      }
+    );
   });
 
   describe('5. Gate-Aware robots.txt & Split XML Sitemaps (Phase 1.7)', () => {
@@ -242,39 +296,42 @@ describe('Phase 1.6 & 1.7 Data Wiring, F04 457/457 Validation, Sitemaps & Stagin
       expect(liveRobots).toContain('Sitemap: https://cryptominingdeals.com/sitemap-index.xml');
     });
 
-    it('generates valid XML sitemaps (index, hubs, 457 models, solo devices) with bidirectional xhtml:link hreflang="en|de|x-default"', () => {
-      const indexXml = generateSitemapIndexXml('https://cryptominingdeals.com');
-      expect(indexXml).toContain('<sitemapindex');
-      expect(indexXml).toContain('https://cryptominingdeals.com/sitemap-hubs.xml');
-      expect(indexXml).toContain('https://cryptominingdeals.com/sitemap-models.xml');
-      expect(indexXml).toContain('https://cryptominingdeals.com/sitemap-solo.xml');
+    it.skipIf(!hasSupabaseEnv)(
+      'generates valid XML sitemaps (index, hubs, 457 models, solo devices) with bidirectional xhtml:link hreflang="en|de|x-default"',
+      async () => {
+        const indexXml = generateSitemapIndexXml('https://cryptominingdeals.com');
+        expect(indexXml).toContain('<sitemapindex');
+        expect(indexXml).toContain('https://cryptominingdeals.com/sitemap-hubs.xml');
+        expect(indexXml).toContain('https://cryptominingdeals.com/sitemap-models.xml');
+        expect(indexXml).toContain('https://cryptominingdeals.com/sitemap-solo.xml');
 
-      const hubsXml = generateSitemapHubsXml('https://cryptominingdeals.com');
-      expect(hubsXml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
-      expect(hubsXml).toContain('https://cryptominingdeals.com/miners/bitmain');
-      expect(hubsXml).toContain('https://cryptominingdeals.com/de/miners/bitmain');
-      expect(hubsXml).toContain('hreflang="en"');
-      expect(hubsXml).toContain('hreflang="de"');
-      expect(hubsXml).toContain('hreflang="x-default"');
+        const hubsXml = await generateSitemapHubsXml('https://cryptominingdeals.com');
+        expect(hubsXml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+        expect(hubsXml).toContain('https://cryptominingdeals.com/miners/bitmain');
+        expect(hubsXml).toContain('https://cryptominingdeals.com/de/miners/bitmain');
+        expect(hubsXml).toContain('hreflang="en"');
+        expect(hubsXml).toContain('hreflang="de"');
+        expect(hubsXml).toContain('hreflang="x-default"');
 
-      const modelsXml = generateSitemapModelsXml('https://cryptominingdeals.com');
-      // 457 models * 2 locales (EN + DE) = 914 <url> entries
-      const urlMatches = modelsXml.match(/<url>/g) ?? [];
-      expect(urlMatches.length).toBe(914);
-      expect(modelsXml).toContain(
-        'https://cryptominingdeals.com/miners/bitmain/antminer-s21e-xp-hyd-3u'
-      );
-      expect(modelsXml).toContain(
-        'https://cryptominingdeals.com/de/miners/bitmain/antminer-s21e-xp-hyd-3u'
-      );
-      expect(modelsXml).toContain('https://cryptominingdeals.com/miners/ipollo/g1-mini');
+        const modelsXml = await generateSitemapModelsXml('https://cryptominingdeals.com');
+        // 457 models * 2 locales (EN + DE) = 914 <url> entries
+        const urlMatches = modelsXml.match(/<url>/g) ?? [];
+        expect(urlMatches.length).toBe(914);
+        expect(modelsXml).toContain(
+          'https://cryptominingdeals.com/miners/bitmain/antminer-s21e-xp-hyd-3u'
+        );
+        expect(modelsXml).toContain(
+          'https://cryptominingdeals.com/de/miners/bitmain/antminer-s21e-xp-hyd-3u'
+        );
+        expect(modelsXml).toContain('https://cryptominingdeals.com/miners/ipollo/g1-mini');
 
-      const soloXml = generateSitemapSoloXml('https://cryptominingdeals.com');
-      expect(soloXml).toContain('https://cryptominingdeals.com/solo-mining/bitaxe-gamma-601');
-      expect(soloXml).toContain('https://cryptominingdeals.com/de/solo-mining/bitaxe-gamma-601');
-      expect(soloXml).toContain(
-        'https://cryptominingdeals.com/solo-mining/nerdqaxe-plus-plus-bm1370'
-      );
-    });
+        const soloXml = await generateSitemapSoloXml('https://cryptominingdeals.com');
+        expect(soloXml).toContain('https://cryptominingdeals.com/solo-mining/bitaxe-gamma-601');
+        expect(soloXml).toContain('https://cryptominingdeals.com/de/solo-mining/bitaxe-gamma-601');
+        expect(soloXml).toContain(
+          'https://cryptominingdeals.com/solo-mining/nerdqaxe-plus-plus-bm1370'
+        );
+      }
+    );
   });
 });

@@ -8,9 +8,15 @@ import ProfitAlertModal from '@/components/islands/ProfitAlertModal';
 import { HOSTING_PROVIDERS } from '@/data/hosting-providers';
 import {
   getMinerByBrandAndSlug,
+  getSlugRedirect,
+  getLatestOracleSnapshot,
   getOffersForMiner,
   evaluateMinerSnapshotProfitability,
 } from '@/lib/catalog';
+import {
+  DEFAULT_ELECTRICITY_COST_USD,
+  DEFAULT_POOL_FEE_PCT,
+} from '@/core/profitability';
 import { buildConditionalProductJsonLd } from '@/utils/schemaOrg';
 import {
   isAlgorithmProfitLaneEnabled,
@@ -20,12 +26,21 @@ import { ROI_STATIONARY_LABEL } from '@/utils/calculations';
 import type { AppSettings } from '@/types';
 
 const { brand = 'bitmain', slug = '' } = Astro.params;
-const miner = getMinerByBrandAndSlug(brand, slug);
+const runtimeEnv = Astro.locals?.runtime?.env;
+const miner = await getMinerByBrandAndSlug(brand, slug, runtimeEnv);
 
 if (!miner) {
-  return Astro.redirect('/de/miners/bitmain');
+  const redirectTarget = await getSlugRedirect(brand, slug, runtimeEnv);
+  if (redirectTarget) {
+    return Astro.redirect(
+      `/de/miners/${redirectTarget.newBrandSlug}/${redirectTarget.newSlug}`,
+      301
+    );
+  }
+  return Astro.redirect(`/de/miners/${brand}`);
 }
 
+const oracleSnapshot = await getLatestOracleSnapshot(runtimeEnv);
 const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
 const offers = getOffersForMiner(miner);
 const siteOrigin = Astro.site?.origin ?? 'https://cryptominingdeals.com';
@@ -43,18 +58,21 @@ const productJsonLd = buildConditionalProductJsonLd({
 
 const profitLaneEnabled = isAlgorithmProfitLaneEnabled(miner.algorithm);
 const defaultSettingsDe: AppSettings = {
-  electricityCost: 0.1,
-  currency: 'EUR',
+  electricityCost: DEFAULT_ELECTRICITY_COST_USD,
+  currency: 'USD',
   language: 'de',
   theme: 'dark',
-  poolFee: 1.5,
+  poolFee: DEFAULT_POOL_FEE_PCT,
 };
 
-const { profitability, provenance } = evaluateMinerSnapshotProfitability(
+const profitResult = evaluateMinerSnapshotProfitability(
   miner,
+  oracleSnapshot,
   defaultSettingsDe.electricityCost,
-  (defaultSettingsDe.poolFee ?? 1.5) / 100
+  defaultSettingsDe.currency,
+  defaultSettingsDe.poolFee ?? DEFAULT_POOL_FEE_PCT
 );
+const calculable = profitResult.status === 'ok';
 
 const formatFlowRate = (flow?: number | [number, number]) => {
   if (typeof flow === 'number') return `${flow} L/min`;
@@ -106,8 +124,9 @@ const formatInletTemp = (range?: [number, number]) => {
             id: miner.id,
             name: miner.name,
             algorithm: miner.algorithm,
-            defaultDailyNetUsd: profitability.currentNetProfit ?? 8,
+            defaultDailyNetUsd: profitResult.netProfitUsdPerDay ?? 0,
           }}
+          defaultElectricityUsd={defaultSettingsDe.electricityCost}
         />
         <span class="px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
           F04-Spezifikation geprüft
@@ -216,20 +235,24 @@ const formatInletTemp = (range?: [number, number]) => {
                 Netto / Tag
               </span>
               {
-                profitLaneEnabled && profitability.calculable ? (
+                !profitLaneEnabled ? (
+                  <span class="text-sm font-mono font-semibold text-amber-300 mt-1.5 block">
+                    Nur Hardware-Daten
+                  </span>
+                ) : calculable && profitResult.netProfitPerDay !== null ? (
                   <span
                     class={`text-lg font-mono tabular-nums font-bold mt-1 block ${
-                      (profitability.currentNetProfit ?? 0) >= 0
+                      profitResult.netProfitPerDay >= 0
                         ? 'text-emerald-400'
                         : 'text-rose-400'
                     }`}
                   >
-                    {(profitability.currentNetProfit ?? 0) >= 0 ? '+' : ''}$
-                    {profitability.currentNetProfit?.toFixed(2)}
+                    {profitResult.netProfitPerDay >= 0 ? '+' : ''}$
+                    {profitResult.netProfitPerDay.toFixed(2)}
                   </span>
                 ) : (
-                  <span class="text-sm font-mono font-semibold text-amber-300 mt-1.5 block">
-                    Nur Hardware-Daten
+                  <span class="text-sm font-mono font-semibold text-rose-300 mt-1.5 block">
+                    Daten nicht verfügbar
                   </span>
                 )
               }
@@ -260,7 +283,12 @@ const formatInletTemp = (range?: [number, number]) => {
       <!-- Linke Spalte (7 Spalten): Interaktiver Rechner & Vollständiges Technisches Datenblatt -->
       <div class="lg:col-span-7 space-y-8">
         <!-- 1. Interaktiver Rentabilitäts- & ROI-Rechner -->
-        <Calculator client:load settings={defaultSettingsDe} initialMiner={miner} />
+        <Calculator
+          client:load
+          settings={defaultSettingsDe}
+          initialMiner={miner}
+          oracleSnapshot={oracleSnapshot}
+        />
 
         <!-- 2. Vollständiges Technisches Datenblatt -->
         <section class="bg-[#111827] rounded-2xl border border-slate-800/90 overflow-hidden">
@@ -491,55 +519,74 @@ const formatInletTemp = (range?: [number, number]) => {
               </div>
               <p>{ALTCOIN_PROFIT_DISABLED_NOTICE.de}</p>
             </div>
+          ) : !calculable ? (
+            <div
+              role="status"
+              data-testid="f03-snapshot-unavailable-notice"
+              class="rounded-xl border border-rose-500/40 bg-rose-950/30 p-5 text-sm text-rose-200 space-y-2"
+            >
+              <div class="text-xs font-mono uppercase tracking-wider text-rose-400 font-bold">
+                Orakel-Daten nicht verfügbar
+              </div>
+              <p>Live-Orakel-Snapshot fehlt oder ist älter als 6 Stunden. Berechnung pausiert.</p>
+            </div>
           ) : (
-            profitability.calculable && (
-              <div
-                data-testid="f03-snapshot-yield-box"
-                class="rounded-xl border border-slate-800/90 bg-[#111827] p-5 text-xs font-mono tabular-nums space-y-4"
-              >
-                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <span class="font-bold text-slate-100 uppercase tracking-wider">
-                    F03 Orakel-Telemetrie ({profitability.calculationMode})
-                  </span>
-                  <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                    {provenance.initialStatus}
-                  </span>
-                </div>
+            <div
+              data-testid="f03-snapshot-yield-box"
+              class="rounded-xl border border-slate-800/90 bg-[#111827] p-5 text-xs font-mono tabular-nums space-y-4"
+            >
+              <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <span class="font-bold text-slate-100 uppercase tracking-wider">
+                  F03 Orakel-Telemetrie ({profitResult.calculationMode})
+                </span>
+                <span
+                  class={`px-2 py-0.5 rounded border ${
+                    profitResult.freshness === 'stale'
+                      ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                      : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                  }`}
+                >
+                  {profitResult.freshness}
+                </span>
+              </div>
 
-                <div class="space-y-2.5">
-                  <div class="flex justify-between">
-                    <span class="text-slate-400">Coins / Tag</span>
-                    <strong class="text-slate-100">
-                      {Object.entries(profitability.coinsPerDay)
-                        .map(([sym, amt]) => `${amt.toFixed(6)} ${sym}`)
-                        .join(' + ')}
-                    </strong>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-slate-400">Brutto-Umsatz / Tag</span>
-                    <strong class="text-slate-100">${profitability.grossUsdPerDay?.toFixed(2)}</strong>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-slate-400">Netto-Ertrag / Tag (@ $0.10/kWh)</span>
-                    <strong
-                      class={
-                        (profitability.currentNetProfit ?? 0) >= 0
-                          ? 'text-emerald-400'
-                          : 'text-rose-400'
-                      }
-                    >
-                      ${profitability.currentNetProfit?.toFixed(2)}
-                    </strong>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-slate-400">Break-Even-Strompreis</span>
-                    <strong class="text-amber-300">
-                      ${profitability.breakEvenElectricity?.toFixed(4)} / kWh
-                    </strong>
-                  </div>
+              <div class="space-y-2.5">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Coins / Tag</span>
+                  <strong class="text-slate-100">
+                    {Object.entries(profitResult.coinsPerDay)
+                      .map(([sym, amt]) => `${amt.toFixed(6)} ${sym}`)
+                      .join(' + ')}
+                  </strong>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Brutto-Umsatz / Tag</span>
+                  <strong class="text-slate-100">${profitResult.grossRevenueUsdPerDay?.toFixed(2)}</strong>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">
+                    Netto-Ertrag / Tag (@ ${defaultSettingsDe.electricityCost.toFixed(2)}/kWh)
+                  </span>
+                  <strong
+                    class={
+                      (profitResult.netProfitPerDay ?? 0) >= 0
+                        ? 'text-emerald-400'
+                        : 'text-rose-400'
+                    }
+                  >
+                    ${profitResult.netProfitPerDay?.toFixed(2)}
+                  </strong>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Break-Even-Strompreis</span>
+                  <strong class="text-amber-300">
+                    {profitResult.breakEvenElectricityUsdPerKwh !== null
+                      ? `$${profitResult.breakEvenElectricityUsdPerKwh.toFixed(4)} / kWh`
+                      : '—'}
+                  </strong>
                 </div>
               </div>
-            )
+            </div>
           )
         }
 
@@ -547,15 +594,13 @@ const formatInletTemp = (range?: [number, number]) => {
         <ProvenanceFooter
           client:load
           lang="de"
-          source={provenance.source}
-          fetchedAtIso={provenance.fetchedAtIso}
-          sourceUpdatedAtIso={provenance.sourceUpdatedAtIso}
-          blockHeight={provenance.blockHeight}
-          blockHash={provenance.blockHash}
-          snapshotId={provenance.snapshotId}
-          initialStatus={provenance.initialStatus}
-          freshTtlSec={180}
-          staleMaxSec={600}
+          source="mempool.space + litecoinspace + BlockCypher + CoinGecko + Frankfurter EZB"
+          fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}
+          sourceUpdatedAtIso={oracleSnapshot?.sourceUpdatedAtIso ?? null}
+          blockHeight={oracleSnapshot?.btc.blockHeight ?? null}
+          blockHash={oracleSnapshot?.btc.blockHash ?? null}
+          snapshotId={oracleSnapshot?.snapshotId ?? null}
+          initialStatus={oracleSnapshot ? 'fresh' : 'offline'}
         />
 
         <p class="text-[11px] font-mono text-slate-500 px-1">

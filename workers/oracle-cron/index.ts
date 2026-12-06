@@ -1,10 +1,19 @@
 import { fetchAndPersistLiveOracleSnapshot, type LiveFetcherEnv } from '../../src/services/oracles/liveFetcher';
 
+interface CronScheduledController {
+  scheduledTime?: number;
+  cron?: string;
+}
+
+interface CronExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
 export default {
   async scheduled(
-    _controller: ScheduledController,
+    _controller: CronScheduledController,
     env: LiveFetcherEnv,
-    ctx: ExecutionContext
+    ctx: CronExecutionContext
   ): Promise<void> {
     ctx.waitUntil(
       fetchAndPersistLiveOracleSnapshot(env)

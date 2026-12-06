@@ -1,14 +1,18 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import HostingDirectory from '@/components/islands/HostingDirectory';
+import {
+  DEFAULT_ELECTRICITY_COST_USD,
+  DEFAULT_POOL_FEE_PCT,
+} from '@/core/profitability';
 import type { AppSettings } from '@/types';
 
 const defaultSettingsDe: AppSettings = {
-  electricityCost: 0.1,
-  currency: 'EUR',
+  electricityCost: DEFAULT_ELECTRICITY_COST_USD,
+  currency: 'USD',
   language: 'de',
   theme: 'dark',
-  poolFee: 1.5,
+  poolFee: DEFAULT_POOL_FEE_PCT,
 };
 ---
 

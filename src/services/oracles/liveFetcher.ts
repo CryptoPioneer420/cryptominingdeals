@@ -294,9 +294,7 @@ export async function fetchLiveOracleSnapshot(
   const responseSha256 = await sha256Hex(JSON.stringify(corePayload));
 
   return {
-    snapshotId,
     mode: 'LIVE_CRON',
-    fetchedAtIso,
     sourceUpdatedAtIso: cgUpdatedIso ?? fetchedAtIso,
     freshnessStatus,
     responseSha256,

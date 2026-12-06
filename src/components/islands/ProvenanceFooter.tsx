@@ -1,14 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import type { OracleQualityStatus } from '@/services/oracles';
 import { formatAsiaNicosiaTimestamp } from '@/services/scrapers';
+import {
+  ORACLE_STALE_AFTER_MS,
+  ORACLE_EXPIRED_AFTER_MS,
+} from '@/core/profitability';
 
 export interface ProvenanceFooterProps {
   source: string;
-  fetchedAtIso: string;
+  fetchedAtIso: string | null;
   sourceUpdatedAtIso?: string | null;
   blockHeight?: number | null;
   blockHash?: string | null;
-  snapshotId: string;
+  snapshotId: string | null;
   initialStatus: OracleQualityStatus;
   freshTtlSec?: number;
   staleMaxSec?: number;
@@ -23,8 +27,8 @@ const ProvenanceFooter: React.FC<ProvenanceFooterProps> = ({
   blockHash = null,
   snapshotId,
   initialStatus,
-  freshTtlSec = 180,
-  staleMaxSec = 600,
+  freshTtlSec = ORACLE_STALE_AFTER_MS / 1000,
+  staleMaxSec = ORACLE_EXPIRED_AFTER_MS / 1000,
   lang = 'de',
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -37,15 +41,17 @@ const ProvenanceFooter: React.FC<ProvenanceFooterProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  const fetchedMs = Date.parse(fetchedAtIso);
+  const fetchedMs = fetchedAtIso ? Date.parse(fetchedAtIso) : NaN;
   const sourceMs = sourceUpdatedAtIso ? Date.parse(sourceUpdatedAtIso) : NaN;
-  const oldestMs = !Number.isNaN(sourceMs) ? Math.min(fetchedMs, sourceMs) : fetchedMs;
-  const ageSec = Number.isNaN(oldestMs)
-    ? 0
-    : Math.max(0, Math.round((nowMs - oldestMs) / 1000));
+  const hasTimestamp = Number.isFinite(fetchedMs);
+  const oldestMs =
+    hasTimestamp && Number.isFinite(sourceMs) ? Math.min(fetchedMs, sourceMs) : fetchedMs;
+  const ageSec = hasTimestamp ? Math.max(0, Math.round((nowMs - oldestMs) / 1000)) : null;
 
   let effectiveStatus: OracleQualityStatus = initialStatus;
-  if (initialStatus === 'fresh' || initialStatus === 'fresh-observed') {
+  if (!hasTimestamp) {
+    effectiveStatus = 'offline';
+  } else if (ageSec !== null) {
     if (ageSec > staleMaxSec) {
       effectiveStatus = 'hard_stale';
     } else if (ageSec > freshTtlSec) {
@@ -53,16 +59,31 @@ const ProvenanceFooter: React.FC<ProvenanceFooterProps> = ({
     }
   }
 
-  const fetchedDisplay = !Number.isNaN(fetchedMs)
+  const fetchedDisplay = hasTimestamp
     ? formatAsiaNicosiaTimestamp(new Date(fetchedMs))
-    : fetchedAtIso;
+    : lang === 'de'
+    ? 'Daten nicht verfügbar'
+    : 'Data unavailable';
 
   const sourceTimeDisplay =
-    sourceUpdatedAtIso && !Number.isNaN(sourceMs)
+    sourceUpdatedAtIso && Number.isFinite(sourceMs)
       ? formatAsiaNicosiaTimestamp(new Date(sourceMs))
       : lang === 'de'
       ? 'unbekannt'
       : 'unknown';
+
+  const freshnessBadgeText =
+    effectiveStatus === 'offline' || effectiveStatus === 'failed' || effectiveStatus === 'hard_stale'
+      ? lang === 'de'
+        ? 'Daten nicht verfügbar'
+        : 'Data unavailable'
+      : effectiveStatus === 'stale'
+      ? lang === 'de'
+        ? 'Daten veraltet'
+        : 'Data stale'
+      : lang === 'de'
+      ? 'Live-Snapshot'
+      : 'Live snapshot';
 
   const statusColor: Record<OracleQualityStatus, string> = {
     fresh: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40',
@@ -91,11 +112,11 @@ const ProvenanceFooter: React.FC<ProvenanceFooterProps> = ({
               statusColor[effectiveStatus] ?? 'bg-slate-800 text-slate-300 border border-slate-700'
             }`}
           >
-            {effectiveStatus}
+            {freshnessBadgeText}
           </span>
         </div>
         <span className="text-slate-300">
-          {lang === 'de' ? 'Alter:' : 'Age:'} {ageSec}s
+          {lang === 'de' ? 'Alter:' : 'Age:'} {ageSec !== null ? `${Math.floor(ageSec / 60)}m ${ageSec % 60}s` : '—'}
         </span>
       </div>
 
@@ -116,7 +137,18 @@ const ProvenanceFooter: React.FC<ProvenanceFooterProps> = ({
             Hash: {blockHash.slice(0, 14)}…
           </span>
         )}
-        <span>Snapshot: {snapshotId}</span>
+        <span>Snapshot: {snapshotId ?? '—'}</span>
+        <span>
+          {lang === 'de' ? 'Marktpreise via ' : 'Price data powered by '}
+          <a
+            href="https://www.coingecko.com/en/api"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-emerald-400 underline hover:text-emerald-300"
+          >
+            CoinGecko
+          </a>
+        </span>
       </div>
     </aside>
   );

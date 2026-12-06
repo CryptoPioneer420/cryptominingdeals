@@ -6,16 +6,46 @@ import {
   PUBLIC_RENDER_VENDOR_LABELS,
   ORACLE_POLLING_MODE,
 } from '@/config/gates';
-import { getLatestOracleSnapshot } from '@/lib/catalog';
+import { getLatestOracleSnapshot, getAllCatalogMiners } from '@/lib/catalog';
+import {
+  calculateProfitability,
+  evaluateSnapshotFreshness,
+} from '@/core/profitability';
 import GlobalParamBar from '@/components/islands/GlobalParamBar';
 
-const oracleSnapshot = getLatestOracleSnapshot();
-const btcPrice = oracleSnapshot.prices.BTC.priceUsd;
-const ltcPrice = oracleSnapshot.prices.LTC.priceUsd;
-const dogePrice = oracleSnapshot.prices.DOGE.priceUsd;
-const btcDiffT = (oracleSnapshot.networks.BTC.difficulty / 1e12).toFixed(2);
-const btcBlock = oracleSnapshot.networks.BTC.blockHeight;
-const dogeBlock = oracleSnapshot.networks.DOGE.blockHeight;
+const runtimeEnv = Astro.locals?.runtime?.env;
+const [oracleSnapshot, allCatalogMiners] = await Promise.all([
+  getLatestOracleSnapshot(runtimeEnv),
+  getAllCatalogMiners(runtimeEnv),
+]);
+const catalogCount = allCatalogMiners.length;
+const snapshotFreshness = evaluateSnapshotFreshness(oracleSnapshot?.fetchedAtIso);
+const oracleUsable =
+  oracleSnapshot !== null &&
+  snapshotFreshness.status !== 'unavailable' &&
+  snapshotFreshness.status !== 'expired';
+
+const btcPrice = oracleUsable ? oracleSnapshot?.btc.priceUsd ?? null : null;
+const ltcPrice = oracleUsable ? oracleSnapshot?.ltc.priceUsd ?? null : null;
+const dogePrice = oracleUsable ? oracleSnapshot?.doge.priceUsd ?? null : null;
+const btcDiffT =
+  oracleUsable && oracleSnapshot?.btc.difficulty
+    ? (oracleSnapshot.btc.difficulty / 1e12).toFixed(2)
+    : null;
+const btcBlock = oracleSnapshot?.btc.blockHeight ?? null;
+const dogeBlock = oracleSnapshot?.doge.blockHeight ?? null;
+
+const hashpriceEval = calculateProfitability({
+  algorithm: 'SHA-256',
+  hashrateBase: 1e12,
+  powerWatts: 1,
+  electricityPrice: { value: 0, currency: 'USD' },
+  poolFeePct: 0,
+  pueOverheadFactor: 0,
+  snapshot: oracleSnapshot,
+});
+const fppsHashpricePerThUsd =
+  hashpriceEval.status === 'ok' ? hashpriceEval.grossRevenueUsdPerDay : null;
 
 interface Props {
   title: string;
@@ -172,40 +202,58 @@ const isScamActive = cleanPath.startsWith('/scam-protection');
           <div class="flex items-center space-x-1.5">
             <span>BTC:</span>
             <span class="font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
-              ${btcPrice.toLocaleString('en-US')}
+              {btcPrice !== null ? `$${btcPrice.toLocaleString('en-US')}` : '—'}
             </span>
-            <span class="text-[10px] opacity-80">(#{btcBlock})</span>
+            {btcBlock !== null && <span class="text-[10px] opacity-80">(#{btcBlock})</span>}
           </div>
           <div class="flex items-center space-x-1.5">
             <span>FPPS HASHPRICE:</span>
             <span class="font-bold text-[#0F4C81] dark:text-[#38BDF8] tabular-nums">
-              ~$0.0542 / TH / {lang === 'de' ? 'TAG' : 'DAY'}
+              {fppsHashpricePerThUsd !== null
+                ? `$${fppsHashpricePerThUsd.toFixed(4)} / TH / ${lang === 'de' ? 'TAG' : 'DAY'}`
+                : lang === 'de'
+                ? 'Daten nicht verfügbar'
+                : 'Data unavailable'}
             </span>
           </div>
           <div class="flex items-center space-x-1.5">
             <span>LTC + DOGE:</span>
             <span class="font-bold text-[#107E54] dark:text-emerald-400 tabular-nums">
-              ${ltcPrice.toFixed(2)} / ${dogePrice.toFixed(4)}
+              {ltcPrice !== null && dogePrice !== null
+                ? `$${ltcPrice.toFixed(2)} / $${dogePrice.toFixed(4)}`
+                : '—'}
             </span>
-            <span class="text-[10px] opacity-80">(#{dogeBlock})</span>
+            {dogeBlock !== null && <span class="text-[10px] opacity-80">(#{dogeBlock})</span>}
           </div>
           <div class="flex items-center space-x-1.5">
             <span>DIFFICULTY:</span>
             <span class="font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
-              {btcDiffT} T
+              {btcDiffT !== null ? `${btcDiffT} T` : '—'}
             </span>
           </div>
         </div>
 
         <div class="hidden xl:flex items-center space-x-4 text-[10px] font-mono flex-shrink-0">
-          <span class="text-[#107E54] dark:text-emerald-400 flex items-center gap-1 font-semibold">
-            ● F03 SNAPSHOT: {oracleSnapshot.freshness_status.toUpperCase()}
+          <span
+            class={`flex items-center gap-1 font-semibold ${
+              snapshotFreshness.status === 'fresh'
+                ? 'text-[#107E54] dark:text-emerald-400'
+                : snapshotFreshness.status === 'stale'
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-rose-600 dark:text-rose-400'
+            }`}
+          >
+            {snapshotFreshness.status === 'fresh'
+              ? '● SNAPSHOT: FRESH'
+              : snapshotFreshness.status === 'stale'
+              ? `▲ SNAPSHOT: ${lang === 'de' ? 'DATEN VERALTET' : 'DATA STALE'}`
+              : `● SNAPSHOT: ${lang === 'de' ? 'DATEN NICHT VERFÜGBAR' : 'DATA UNAVAILABLE'}`}
           </span>
           <a
             href={`${langPrefix}/hosting`}
             class="text-[#0F4C81] dark:text-[#38BDF8] font-semibold hover:underline"
           >
-            {lang === 'de' ? 'COLOCATION AB $0.048/kWh →' : 'COLOCATION FROM $0.048/kWh →'}
+            {lang === 'de' ? 'COLOCATION & HOSTING →' : 'COLOCATION & HOSTING →'}
           </a>
         </div>
       </div>
@@ -241,7 +289,7 @@ const isScamActive = cleanPath.startsWith('/scam-protection');
             >
               <span>{lang === 'de' ? 'Hardware-Katalog' : 'Hardware Catalog'}</span>
               <span class="text-[10px] font-mono bg-[#F6F8F7] dark:bg-[#0B1118] border nordic-border px-1.5 py-0.5 rounded text-[#64748B] dark:text-[#94A3B8]">
-                457
+                {catalogCount}
               </span>
             </a>
 
@@ -324,6 +372,17 @@ const isScamActive = cleanPath.startsWith('/scam-protection');
           <a href={`${langPrefix}/scam-protection`} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
             {lang === 'de' ? 'Scam Audit & Blacklist' : 'Scam Audit & Blacklist'}
           </a>
+          <span>
+            {lang === 'de' ? 'Marktdaten via ' : 'Market data powered by '}
+            <a
+              href="https://www.coingecko.com/en/api"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline hover:text-[#0F4C81] dark:hover:text-[#38BDF8]"
+            >
+              CoinGecko
+            </a>
+          </span>
           <span>© {new Date().getFullYear()} CryptoMiningDeals</span>
         </div>
       </div>

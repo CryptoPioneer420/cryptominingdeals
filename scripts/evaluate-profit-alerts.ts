@@ -2,7 +2,11 @@
  * Phase 1.8: F03 Oracle Profitability Alert Evaluator
  * Usage: npx tsx scripts/evaluate-profit-alerts.ts
  */
-import { getCatalogMiners, evaluateMinerSnapshotProfitability } from '../src/lib/catalog';
+import {
+  getAllCatalogMiners,
+  getLatestOracleSnapshot,
+  evaluateMinerSnapshotProfitability,
+} from '../src/lib/catalog';
 
 interface AlertRuleFixture {
   id: string;
@@ -39,7 +43,10 @@ const SAMPLE_ALERT_RULES: AlertRuleFixture[] = [
 ];
 
 async function runAlertEvaluator() {
-  const catalog = getCatalogMiners();
+  const [catalog, snapshot] = await Promise.all([
+    getAllCatalogMiners(),
+    getLatestOracleSnapshot(),
+  ]);
   const hasResendKey = Boolean(process.env.RESEND_API_KEY);
 
   console.log('=== F03 PROFITABILITY ALERT EVALUATOR ===');
@@ -50,28 +57,29 @@ async function runAlertEvaluator() {
       const miner = catalog.find((m) => m.id === minerId || m.model_slug === minerId);
       if (!miner) continue;
 
-      const { profitability, provenance } = evaluateMinerSnapshotProfitability(
+      const result = evaluateMinerSnapshotProfitability(
         miner,
+        snapshot,
         rule.electricityRateUsd,
-        rule.poolFeePct / 100
+        'USD',
+        rule.poolFeePct
       );
 
-      const netUsd = profitability.currentNetProfit ?? 0;
-      const estCapex = miner.price > 0 ? miner.price : 3200;
-      const roiDays = netUsd > 0 ? Math.ceil(estCapex / netUsd) : Infinity;
+      const netUsd = result.netProfitUsdPerDay ?? 0;
+      const roiDays = result.roiDays !== null ? Math.ceil(result.roiDays) : Infinity;
 
       const triggered =
-        profitability.calculable &&
+        result.status === 'ok' &&
         ((rule.triggerType === 'daily_net_profit_gte' && netUsd >= rule.thresholdValue) ||
-          (rule.triggerType === 'roi_days_lte' && roiDays <= rule.thresholdValue) ||
+          (rule.triggerType === 'roi_days_lte' && Number.isFinite(roiDays) && roiDays <= rule.thresholdValue) ||
           (rule.triggerType === 'turn_profitable' && netUsd > 0));
 
       console.log(
         `[${triggered ? 'TRIGGERED' : 'WAITING'}] Rule ${rule.id} (${rule.email}) -> ${miner.name} @ $${
           rule.electricityRateUsd
-        }/kWh: Net=$${netUsd.toFixed(2)}/d, ROI=${Number.isFinite(roiDays) ? `${roiDays}d` : 'inf'} (Snapshot: ${
-          provenance.snapshotId
-        })`
+        }/kWh: Net=${result.status === 'ok' ? `$${netUsd.toFixed(2)}/d` : 'N/A'}, ROI=${
+          Number.isFinite(roiDays) ? `${roiDays}d` : '—'
+        } (Snapshot: ${snapshot?.snapshotId ?? 'none'})`
       );
     }
   }

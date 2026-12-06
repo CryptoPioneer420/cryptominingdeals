@@ -105,7 +105,6 @@ export interface Coin {
   name: string;
   algorithm: Algorithm;
   price: number;
-  revenuePerUnit: number; // Daily revenue per 1 unit of hashrate
   unit: string; // TH/s, GH/s, etc.
   difficultyTrend: 'up' | 'down' | 'stable';
 }

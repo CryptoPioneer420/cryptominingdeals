@@ -2,10 +2,14 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import InvestmentOptimizer from '@/components/islands/InvestmentOptimizer';
 import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
-import { getCatalogMiners } from '@/lib/catalog';
+import { getCatalogMiners, getLatestOracleSnapshot } from '@/lib/catalog';
+import { DEFAULT_ELECTRICITY_COST_USD } from '@/core/profitability';
 
-const catalogMiners = getCatalogMiners();
-const fixtureFetchedAt = '2026-11-05T19:15:30Z';
+const runtimeEnv = Astro.locals?.runtime?.env;
+const [catalogMiners, oracleSnapshot] = await Promise.all([
+  getCatalogMiners(runtimeEnv),
+  getLatestOracleSnapshot(runtimeEnv),
+]);
 ---
 
 <BaseLayout
@@ -26,20 +30,21 @@ const fixtureFetchedAt = '2026-11-05T19:15:30Z';
       client:load
       lang="de"
       catalogMiners={catalogMiners}
-      initialElectricityCost={0.08}
-      initialCurrency="EUR"
+      oracleSnapshot={oracleSnapshot}
+      initialElectricityCost={DEFAULT_ELECTRICITY_COST_USD}
+      initialCurrency="USD"
     />
 
     <ProvenanceFooter
       client:load
       lang="de"
-      source="F03-Orakel-Snapshot + F04-Katalogdaten"
-      fetchedAtIso={fixtureFetchedAt}
-      sourceUpdatedAtIso={fixtureFetchedAt}
-      snapshotId="investment-optimizer-v2-de"
-      initialStatus="fresh"
-      freshTtlSec={360}
-      staleMaxSec={900}
+      source="Live-Orakel-Snapshot + F04-Katalogdaten"
+      fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}
+      sourceUpdatedAtIso={oracleSnapshot?.sourceUpdatedAtIso ?? null}
+      blockHeight={oracleSnapshot?.btc.blockHeight ?? null}
+      blockHash={oracleSnapshot?.btc.blockHash ?? null}
+      snapshotId={oracleSnapshot?.snapshotId ?? null}
+      initialStatus={oracleSnapshot ? 'fresh' : 'offline'}
     />
   </div>
 </BaseLayout>

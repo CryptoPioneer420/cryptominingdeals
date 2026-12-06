@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, CheckCircle2, Mail, Trash2, X, Zap } from 'lucide-react';
 import type { Miner } from '@/types';
+import { DEFAULT_ELECTRICITY_COST_USD } from '@/core/profitability';
 
 export type ProfitAlertTriggerType =
   | 'daily_net_profit_gte'
@@ -40,7 +41,7 @@ const ProfitAlertModal: React.FC<ProfitAlertModalProps> = ({
   lang = 'de',
   initialMiner,
   catalogMiners = [],
-  defaultElectricityUsd = 0.08,
+  defaultElectricityUsd = DEFAULT_ELECTRICITY_COST_USD,
   inlineMode = false,
   buttonClassName,
 }) => {

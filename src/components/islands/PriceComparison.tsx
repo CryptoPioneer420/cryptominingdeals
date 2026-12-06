@@ -51,13 +51,14 @@ const PriceComparison: React.FC<PriceComparisonProps> = ({
 }) => {
   const [sortBy, setSortBy] = useState<SortBy>('price');
   const [destination, setDestination] = useState<DestinationRegion>('DE_EU');
-  const [sampleUnitPriceUsd, setSampleUnitPriceUsd] = useState<number>(3500);
+  const [sampleUnitPriceUsd, setSampleUnitPriceUsd] = useState<number | null>(null);
 
   const showTrustLabels = PUBLIC_RENDER_VENDOR_LABELS || forceShowFixtureBadges;
   const destProfile = DESTINATION_PROFILES[destination];
-  const estExwImportCostsUsd = Math.round(
-    sampleUnitPriceUsd * (destProfile.vatRatePct / 100) + destProfile.airFreightUsd
-  );
+  const estExwImportCostsUsd =
+    sampleUnitPriceUsd !== null && sampleUnitPriceUsd > 0
+      ? Math.round(sampleUnitPriceUsd * (destProfile.vatRatePct / 100) + destProfile.airFreightUsd)
+      : null;
 
   // Enrich offers with vendor matrix lookup if vendorTrust is not already attached
   const enrichedOffers = useMemo(() => {
@@ -316,15 +317,28 @@ const PriceComparison: React.FC<PriceComparisonProps> = ({
               type="number"
               min="500"
               step="100"
-              value={sampleUnitPriceUsd}
-              onChange={(e) => setSampleUnitPriceUsd(Math.max(0, Number(e.target.value) || 0))}
-              className="w-20 px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-100 tabular-nums"
+              placeholder={lang === 'de' ? 'Preis ($)' : 'Price ($)'}
+              value={sampleUnitPriceUsd ?? ''}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                if (!raw) {
+                  setSampleUnitPriceUsd(null);
+                  return;
+                }
+                const parsed = Number(raw);
+                setSampleUnitPriceUsd(Number.isFinite(parsed) && parsed > 0 ? parsed : null);
+              }}
+              className="w-24 px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-100 tabular-nums"
             />
           </div>
           <span className="text-amber-300">
-            {lang === 'de'
-              ? `EXW-Aufschlag (${destProfile.vatRatePct}% + Fracht): +$${estExwImportCostsUsd.toLocaleString('en-US')} → Total ~$${(sampleUnitPriceUsd + estExwImportCostsUsd).toLocaleString('en-US')}`
-              : `EXW Surcharge (${destProfile.vatRatePct}% + Freight): +$${estExwImportCostsUsd.toLocaleString('en-US')} → Total ~$${(sampleUnitPriceUsd + estExwImportCostsUsd).toLocaleString('en-US')}`}
+            {estExwImportCostsUsd !== null && sampleUnitPriceUsd !== null
+              ? lang === 'de'
+                ? `EXW-Aufschlag (${destProfile.vatRatePct}% + Fracht): +$${estExwImportCostsUsd.toLocaleString('en-US')} → Total ~$${(sampleUnitPriceUsd + estExwImportCostsUsd).toLocaleString('en-US')}`
+                : `EXW Surcharge (${destProfile.vatRatePct}% + Freight): +$${estExwImportCostsUsd.toLocaleString('en-US')} → Total ~$${(sampleUnitPriceUsd + estExwImportCostsUsd).toLocaleString('en-US')}`
+              : lang === 'de'
+              ? `Frachtpauschale + ${destProfile.vatRatePct}% EUSt. — Gerätepreis eingeben`
+              : `Freight + ${destProfile.vatRatePct}% Import VAT — enter unit price`}
           </span>
         </div>
       </div>

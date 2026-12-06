@@ -10,8 +10,15 @@ import {
   Cpu,
 } from 'lucide-react';
 import type { Miner, CoolingType, Currency } from '@/types';
-import { calculateFinancials, formatCurrency, ROI_STATIONARY_LABEL } from '@/utils';
-import { COINS } from '@/data';
+import { formatCurrency, ROI_STATIONARY_LABEL } from '@/utils';
+import {
+  calculateProfitability,
+  evaluateSnapshotFreshness,
+  toBaseHashrate,
+  DEFAULT_ELECTRICITY_COST_USD,
+  DEFAULT_POOL_FEE_PCT,
+  type LiveOracleSnapshot,
+} from '@/core/profitability';
 import { HOSTING_PROVIDERS } from '@/data/hosting-providers';
 import {
   GLOBAL_PARAMS_EVENT,
@@ -23,6 +30,7 @@ import ProfitAlertModal from './ProfitAlertModal';
 export interface InvestmentOptimizerProps {
   lang?: 'de' | 'en';
   catalogMiners: Miner[];
+  oracleSnapshot?: LiveOracleSnapshot | null;
   initialElectricityCost?: number;
   initialCurrency?: Currency;
 }
@@ -31,33 +39,17 @@ type CoinFocusMode = 'auto' | 'BTC' | 'LTC_DOGE';
 
 interface EvaluatedCandidate {
   miner: Miner;
-  unitPriceUsd: number;
+  unitPriceUsd: number | null;
   unitsCount: number;
   peripheryCapexUsd: number;
-  totalCapexUsd: number;
+  totalCapexUsd: number | null;
   dailyRevenueUsd: number;
   dailyPowerCostUsd: number;
   dailyNetProfitUsd: number;
   monthlyNetProfitUsd: number;
-  roiDays: number;
+  roiDays: number | null;
   breakEvenElecUsd: number;
   efficiencyJPerUnit: number;
-}
-
-function estimateReferenceUnitPriceUsd(miner: Miner): number {
-  if (typeof miner.price === 'number' && Number.isFinite(miner.price) && miner.price > 0) {
-    return miner.price;
-  }
-  const algo = miner.algorithm.toLowerCase();
-  if (algo.includes('sha-256') || algo.includes('sha256')) {
-    // Estimate realistic hardware market reference value from TH/s & cooling
-    const basePerTh = miner.cooling === 'Hydro' ? 16.5 : 18.0;
-    return Math.max(1200, Math.round((miner.hashrate * basePerTh) / 50) * 50);
-  }
-  if (algo.includes('scrypt')) {
-    return Math.max(1800, Math.round((miner.hashrate * 420) / 50) * 50);
-  }
-  return 2800;
 }
 
 function getMinerDetailHref(miner: Miner, lang: 'de' | 'en'): string {
@@ -73,7 +65,8 @@ function getMinerDetailHref(miner: Miner, lang: 'de' | 'en'): string {
 const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
   lang = 'de',
   catalogMiners,
-  initialElectricityCost = 0.08,
+  oracleSnapshot = null,
+  initialElectricityCost = DEFAULT_ELECTRICITY_COST_USD,
   initialCurrency = 'USD',
 }) => {
   const isDe = lang === 'de';
@@ -99,11 +92,8 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
     if (minerParam) {
       setFocusedMinerId(minerParam);
       const found = catalogMiners.find((m) => m.id === minerParam || m.model_slug === minerParam);
-      if (found) {
-        const refPrice = estimateReferenceUnitPriceUsd(found);
-        if (refPrice > 15000) {
-          setBudgetUsd(Math.ceil((refPrice * 1.2) / 1000) * 1000);
-        }
+      if (found && found.price > 15000) {
+        setBudgetUsd(Math.ceil((found.price * 1.2) / 1000) * 1000);
       }
     }
   }, [initialElectricityCost, initialCurrency, catalogMiners]);
@@ -123,11 +113,33 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
   }, []);
 
   const isHostedMode = selectedHostId !== 'custom';
+  const snapshotFreshness = evaluateSnapshotFreshness(oracleSnapshot?.fetchedAtIso);
+  const oracleAvailable =
+    oracleSnapshot !== null &&
+    snapshotFreshness.status !== 'unavailable' &&
+    snapshotFreshness.status !== 'expired';
+  const fxRate =
+    activeCurrency === 'USD'
+      ? 1
+      : oracleSnapshot?.fxRates?.[activeCurrency] ?? null;
 
-  const evaluateMinerForBudget = (miner: Miner, targetBudgetUsd: number, forcedUnits?: number): EvaluatedCandidate => {
-    const unitPriceUsd = estimateReferenceUnitPriceUsd(miner);
-    const maxAffordableUnits = Math.max(1, Math.floor(targetBudgetUsd / unitPriceUsd));
-    const unitsCount = forcedUnits ?? maxAffordableUnits;
+  const formatDisplayUsd = (usdAmount: number | null): string => {
+    if (usdAmount === null || fxRate === null) return '—';
+    return formatCurrency(usdAmount * fxRate, activeCurrency);
+  };
+
+  const evaluateMinerForBudget = (
+    miner: Miner,
+    targetBudgetUsd: number,
+    forcedUnits?: number
+  ): EvaluatedCandidate | null => {
+    const unitPriceUsd =
+      typeof miner.price === 'number' && Number.isFinite(miner.price) && miner.price > 0
+        ? miner.price
+        : null;
+    const unitsCount =
+      forcedUnits ??
+      (unitPriceUsd !== null ? Math.max(1, Math.floor(targetBudgetUsd / unitPriceUsd)) : 1);
 
     // F04 Hydro periphery awareness: if running Hydro at home (not hosted), include dry cooler/CDU capex
     const peripheryCapexUsd =
@@ -135,22 +147,47 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
         ? miner.cooling_infra_spec?.periphery_capex_usd ?? 950
         : 0;
 
-    const totalCapexUsd = unitsCount * unitPriceUsd + peripheryCapexUsd;
+    const totalCapexUsd =
+      unitPriceUsd !== null ? unitsCount * unitPriceUsd + peripheryCapexUsd : null;
 
-    // F04 PUE factor for Hydro when self-hosted
-    const pueMultiplier =
+    // F04 PUE factor applied ONCE inside calculateProfitability when self-hosted
+    const pueOverheadFactor =
       !isHostedMode && miner.cooling === 'Hydro'
-        ? 1 + (miner.cooling_infra_spec?.pue_overhead_factor ?? 0.05)
-        : 1;
+        ? (miner.cooling_infra_spec?.pue_overhead_factor ?? 0.05)
+        : !isHostedMode && miner.cooling === 'Immersion'
+        ? (miner.cooling_infra_spec?.pue_overhead_factor ?? 0.03)
+        : 0;
 
-    const fin = calculateFinancials(miner, electricityCost * pueMultiplier, 'USD', COINS);
-    const dailyRevenueUsd = fin.dailyRevenue * unitsCount;
-    const dailyPowerCostUsd = fin.dailyCost * unitsCount;
-    const dailyNetProfitUsd = fin.dailyProfit * unitsCount;
+    const hashrateBase =
+      miner.hashrateBase ?? toBaseHashrate(miner.hashrate, miner.hashrateUnit) ?? 0;
+
+    const profitResult = calculateProfitability({
+      algorithm: miner.algorithm,
+      hashrateBase,
+      powerWatts: miner.power,
+      electricityPrice: { value: electricityCost, currency: 'USD' },
+      poolFeePct: DEFAULT_POOL_FEE_PCT,
+      pueOverheadFactor,
+      hardwarePriceUsd: totalCapexUsd !== null ? totalCapexUsd / unitsCount : null,
+      snapshot: oracleSnapshot,
+    });
+
+    if (
+      profitResult.status !== 'ok' ||
+      profitResult.netRevenueUsdPerDay === null ||
+      profitResult.electricityCostUsdPerDay === null ||
+      profitResult.netProfitUsdPerDay === null
+    ) {
+      return null;
+    }
+
+    const dailyRevenueUsd = profitResult.netRevenueUsdPerDay * unitsCount;
+    const dailyPowerCostUsd = profitResult.electricityCostUsdPerDay * unitsCount;
+    const dailyNetProfitUsd = profitResult.netProfitUsdPerDay * unitsCount;
     const monthlyNetProfitUsd = dailyNetProfitUsd * 30;
-    const roiDays = dailyNetProfitUsd > 0 ? totalCapexUsd / dailyNetProfitUsd : Infinity;
-    const breakEvenElecUsd =
-      miner.power > 0 ? fin.dailyRevenue / (((miner.power * pueMultiplier) / 1000) * 24) : 0;
+    const roiDays =
+      totalCapexUsd !== null && dailyNetProfitUsd > 0 ? totalCapexUsd / dailyNetProfitUsd : null;
+    const breakEvenElecUsd = profitResult.breakEvenElectricityUsdPerKwh ?? 0;
     const efficiencyJPerUnit = miner.hashrate > 0 ? miner.power / miner.hashrate : 999;
 
     return {
@@ -176,15 +213,24 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
     );
     if (!found) return null;
     return evaluateMinerForBudget(found, budgetUsd, focusedUnitsCount);
-  }, [focusedMinerId, catalogMiners, budgetUsd, electricityCost, isHostedMode, focusedUnitsCount]);
+  }, [
+    focusedMinerId,
+    catalogMiners,
+    oracleSnapshot,
+    budgetUsd,
+    electricityCost,
+    isHostedMode,
+    focusedUnitsCount,
+  ]);
 
   // Filter active profit-lane candidates according to user's Coin Focus & Cooling Filter
   const activeCandidates = useMemo(() => {
+    if (!oracleAvailable) return [];
     return catalogMiners
       .filter((m) => {
         const algo = m.algorithm.toLowerCase();
-        const isSha = algo.includes('sha-256') || algo.includes('sha256');
-        const isScrypt = algo.includes('scrypt');
+        const isSha = algo === 'sha-256' || algo === 'sha256';
+        const isScrypt = algo === 'scrypt';
         if (!isSha && !isScrypt) return false;
 
         if (coinFocus === 'BTC' && !isSha) return false;
@@ -194,14 +240,33 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
         return m.hashrate > 0 && m.power > 0;
       })
       .map((m) => evaluateMinerForBudget(m, budgetUsd))
-      .filter((c) => c.totalCapexUsd <= budgetUsd * 1.35);
-  }, [catalogMiners, budgetUsd, electricityCost, coinFocus, coolingFilter, isHostedMode]);
+      .filter((c): c is EvaluatedCandidate => {
+        if (!c) return false;
+        if (c.totalCapexUsd !== null && c.totalCapexUsd > budgetUsd * 1.35) return false;
+        return true;
+      });
+  }, [
+    catalogMiners,
+    oracleSnapshot,
+    oracleAvailable,
+    budgetUsd,
+    electricityCost,
+    coinFocus,
+    coolingFilter,
+    isHostedMode,
+  ]);
 
-  // Strategy 1: Fastest ROI (Payback Champion)
+  // Strategy 1: Fastest ROI (only ranks by ROI when real price exists, otherwise falls back to highest net profit)
   const paybackChampion = useMemo(() => {
+    const withRoi = activeCandidates.filter((c) => c.roiDays !== null && c.dailyNetProfitUsd > 0);
+    if (withRoi.length > 0) {
+      return [...withRoi].sort(
+        (a, b) => (a.roiDays ?? Infinity) - (b.roiDays ?? Infinity) || b.dailyNetProfitUsd - a.dailyNetProfitUsd
+      )[0] ?? null;
+    }
     const profitable = activeCandidates.filter((c) => c.dailyNetProfitUsd > 0);
     const pool = profitable.length > 0 ? profitable : activeCandidates;
-    return [...pool].sort((a, b) => a.roiDays - b.roiDays || b.dailyNetProfitUsd - a.dailyNetProfitUsd)[0] ?? null;
+    return [...pool].sort((a, b) => b.dailyNetProfitUsd - a.dailyNetProfitUsd)[0] ?? null;
   }, [activeCandidates]);
 
   // Strategy 2: Highest Energy Efficiency & Break-Even Cushion (Halving Shield)
@@ -228,7 +293,14 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
 
   const top10Leaderboard = useMemo(() => {
     return [...activeCandidates]
-      .sort((a, b) => a.roiDays - b.roiDays || b.dailyNetProfitUsd - a.dailyNetProfitUsd)
+      .sort((a, b) => {
+        if (a.roiDays !== null && b.roiDays !== null) {
+          return a.roiDays - b.roiDays || b.dailyNetProfitUsd - a.dailyNetProfitUsd;
+        }
+        if (a.roiDays !== null) return -1;
+        if (b.roiDays !== null) return 1;
+        return b.dailyNetProfitUsd - a.dailyNetProfitUsd;
+      })
       .slice(0, 8);
   }, [activeCandidates]);
 
@@ -253,8 +325,8 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
               {isDe
-                ? 'Gib dein Kapitalbudget und deinen Stromtarif vor – oder wähle einen verifizierten Colocation-Standort. Das System berechnet über alle 457 Geräte die optimale Stückzahl, den schnellsten ROI und den höchsten Break-Even-Puffer.'
-                : 'Enter your capital budget and power tariff—or select a verified colocation facility. The engine evaluates all 457 machines to determine optimal unit allocation, fastest payback, and maximum break-even safety.'}
+                ? `Gib dein Kapitalbudget und deinen Stromtarif vor – oder wähle einen verifizierten Colocation-Standort. Das System berechnet über alle ${catalogMiners.length} Geräte den täglichen Netto-Ertrag, Break-Even-Puffer und ROI (sofern verifizierte Händlerpreise vorliegen).`
+                : `Enter your capital budget and power tariff—or select a verified colocation facility. The engine evaluates all ${catalogMiners.length} machines to determine daily net profit, break-even cushion, and payback (where verified hardware prices exist).`}
             </p>
           </div>
         </div>
@@ -420,8 +492,24 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
         </div>
       </section>
 
+      {!oracleAvailable && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-5 text-sm text-rose-200 space-y-1"
+        >
+          <div className="font-bold">
+            {isDe ? 'Daten nicht verfügbar' : 'Data unavailable'}
+          </div>
+          <p className="text-xs text-rose-200/80">
+            {isDe
+              ? 'Live-Orakel-Daten fehlen oder sind älter als 6 Stunden. Der Rechner ist deaktiviert.'
+              : 'Live oracle data is missing or older than 6 hours. Optimizer disabled.'}
+          </p>
+        </div>
+      )}
+
       {/* 2. Optional Focused Single-Miner Spotlight (when opened via "ROI & Investment ↗" on a Miner) */}
-      {focusedMinerCandidate && (
+      {oracleAvailable && focusedMinerCandidate && (
         <section className="bg-[#111827] border-2 border-emerald-500/50 rounded-2xl p-6 lg:p-8 space-y-5 shadow-lg">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div className="flex items-center gap-3">
@@ -484,7 +572,11 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                 {isDe ? 'Gesamt-Investment' : 'Total CAPEX'}
               </span>
               <span className="text-base font-bold text-slate-100 mt-1 block">
-                {formatCurrency(focusedMinerCandidate.totalCapexUsd, activeCurrency)}
+                {focusedMinerCandidate.totalCapexUsd !== null
+                  ? formatDisplayUsd(focusedMinerCandidate.totalCapexUsd)
+                  : isDe
+                  ? 'Kein Preis'
+                  : 'No price'}
               </span>
             </div>
             <div className="bg-[#0B0F17] border border-slate-800 rounded-xl p-3.5">
@@ -498,7 +590,7 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                     : 'text-rose-400'
                 }`}
               >
-                {formatCurrency(focusedMinerCandidate.dailyNetProfitUsd, activeCurrency)}
+                {formatDisplayUsd(focusedMinerCandidate.dailyNetProfitUsd)}
               </span>
             </div>
             <div className="bg-[#0B0F17] border border-slate-800 rounded-xl p-3.5">
@@ -512,7 +604,7 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                     : 'text-rose-400'
                 }`}
               >
-                {formatCurrency(focusedMinerCandidate.monthlyNetProfitUsd, activeCurrency)}
+                {formatDisplayUsd(focusedMinerCandidate.monthlyNetProfitUsd)}
               </span>
             </div>
             <div className="bg-[#0B0F17] border border-slate-800 rounded-xl p-3.5">
@@ -520,11 +612,9 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                 {isDe ? 'Amortisation (ROI*)' : 'Payback (ROI*)'}
               </span>
               <span className="text-base font-bold text-slate-100 mt-1 block">
-                {Number.isFinite(focusedMinerCandidate.roiDays)
+                {focusedMinerCandidate.roiDays !== null
                   ? `${Math.ceil(focusedMinerCandidate.roiDays)} ${isDe ? 'Tage' : 'Days'}`
-                  : isDe
-                  ? 'Nicht profitabel'
-                  : 'Unprofitable'}
+                  : '—'}
               </span>
             </div>
             <div className="bg-[#0B0F17] border border-slate-800 rounded-xl p-3.5">
@@ -635,10 +725,14 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                   <div className="grid grid-cols-2 gap-2.5 text-xs font-mono tabular-nums">
                     <div className="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3">
                       <span className="text-slate-500 block">
-                        {isDe ? 'Geschätztes CAPEX' : 'Est. Total CAPEX'}
+                        {isDe ? 'Hardware-CAPEX' : 'Total CAPEX'}
                       </span>
                       <span className="text-slate-100 font-bold text-sm mt-0.5 block">
-                        {formatCurrency(candidate.totalCapexUsd, activeCurrency)}
+                        {candidate.totalCapexUsd !== null
+                          ? formatDisplayUsd(candidate.totalCapexUsd)
+                          : isDe
+                          ? 'Kein Preis'
+                          : 'No price'}
                       </span>
                     </div>
                     <div className="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3">
@@ -646,11 +740,9 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                         {isDe ? 'Amortisation (ROI*)' : 'Est. Payback (ROI*)'}
                       </span>
                       <span className="text-emerald-400 font-bold text-sm mt-0.5 block">
-                        {Number.isFinite(candidate.roiDays)
+                        {candidate.roiDays !== null
                           ? `${Math.ceil(candidate.roiDays)} ${isDe ? 'Tage' : 'Days'}`
-                          : isDe
-                          ? 'Negativ'
-                          : 'Negative'}
+                          : '—'}
                       </span>
                     </div>
                     <div className="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3">
@@ -664,7 +756,7 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                             : 'text-rose-400'
                         }`}
                       >
-                        {formatCurrency(candidate.monthlyNetProfitUsd, activeCurrency)}
+                        {formatDisplayUsd(candidate.monthlyNetProfitUsd)}
                       </span>
                     </div>
                     <div className="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3">
@@ -749,27 +841,29 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                   </td>
                   <td className="p-3.5 text-slate-300">{row.miner.algorithm}</td>
                   <td className="p-3.5 text-right text-slate-200">
-                    {formatCurrency(row.totalCapexUsd, activeCurrency)}
+                    {row.totalCapexUsd !== null
+                      ? formatDisplayUsd(row.totalCapexUsd)
+                      : '—'}
                   </td>
                   <td
                     className={`p-3.5 text-right font-bold ${
                       row.dailyNetProfitUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
                     }`}
                   >
-                    {formatCurrency(row.dailyNetProfitUsd, activeCurrency)}
+                    {formatDisplayUsd(row.dailyNetProfitUsd)}
                   </td>
                   <td
                     className={`p-3.5 text-right ${
                       row.monthlyNetProfitUsd >= 0 ? 'text-emerald-300' : 'text-rose-300'
                     }`}
                   >
-                    {formatCurrency(row.monthlyNetProfitUsd, activeCurrency)}
+                    {formatDisplayUsd(row.monthlyNetProfitUsd)}
                   </td>
                   <td className="p-3.5 text-right text-amber-300">
                     ${row.breakEvenElecUsd.toFixed(3)}/kWh
                   </td>
                   <td className="p-3.5 text-right text-slate-200">
-                    {Number.isFinite(row.roiDays)
+                    {row.roiDays !== null
                       ? `${Math.ceil(row.roiDays)} ${isDe ? 'Tage' : 'd'}`
                       : '—'}
                   </td>

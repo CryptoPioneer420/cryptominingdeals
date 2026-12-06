@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
 import { generateSitemapHubsXml } from '@/utils/sitemaps';
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ site, locals }) => {
   const origin = site?.origin ?? 'https://cryptominingdeals.com';
-  const xml = generateSitemapHubsXml(origin);
+  const xml = await generateSitemapHubsXml(origin, locals?.runtime?.env);
 
   return new Response(xml, {
     status: 200,

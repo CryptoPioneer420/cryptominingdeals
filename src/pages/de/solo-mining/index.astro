@@ -1,11 +1,19 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
-import { getSoloMiningDevices } from '@/lib/catalog';
-import { BTC_SOLO_REFERENCE_DIFFICULTY } from '@/utils/calculations';
+import { getSoloMiningDevices, getLatestOracleSnapshot } from '@/lib/catalog';
+import { evaluateSnapshotFreshness } from '@/core/profitability';
 
-const devices = getSoloMiningDevices();
-const fixtureFetchedAt = '2026-11-05T19:15:30Z';
+const runtimeEnv = Astro.locals?.runtime?.env;
+const oracleSnapshot = await getLatestOracleSnapshot(runtimeEnv);
+const freshness = evaluateSnapshotFreshness(oracleSnapshot?.fetchedAtIso);
+const oracleUsable =
+  oracleSnapshot !== null &&
+  freshness.status !== 'unavailable' &&
+  freshness.status !== 'expired';
+const btcDifficulty = oracleUsable ? oracleSnapshot?.btc.difficulty ?? null : null;
+const btcBlockHeight = oracleSnapshot?.btc.blockHeight ?? null;
+const devices = await getSoloMiningDevices(btcDifficulty, runtimeEnv);
 ---
 
 <BaseLayout
@@ -24,10 +32,16 @@ const fixtureFetchedAt = '2026-11-05T19:15:30Z';
         Bitcoin Solo-Mining Block-Wahrscheinlichkeiten
       </h1>
       <p class="text-sm text-slate-400 mt-1">
-        Berechnet gegen die Referenz-Difficulty D ={' '}
-        <code class="font-mono tabular-nums text-slate-200">{BTC_SOLO_REFERENCE_DIFFICULTY.toLocaleString('de-DE')}</code>{' '}
-        mittels numerisch stabilem <code class="font-mono text-emerald-400">-Math.expm1(-λ)</code> für kleinste
-        Hashrate-Anteile.
+        {btcDifficulty !== null ? (
+          <>
+            Berechnet gegen die Live-Bitcoin-Difficulty D ={' '}
+            <code class="font-mono tabular-nums text-slate-200">{btcDifficulty.toLocaleString('de-DE')}</code>{' '}
+            mittels numerisch stabilem <code class="font-mono text-emerald-400">-Math.expm1(-λ)</code> für kleinste
+            Hashrate-Anteile.
+          </>
+        ) : (
+          <span class="text-rose-300">Daten nicht verfügbar — Live-BTC-Difficulty-Snapshot fehlt oder ist älter als 6 Stunden.</span>
+        )}
       </p>
     </div>
 
@@ -91,14 +105,13 @@ const fixtureFetchedAt = '2026-11-05T19:15:30Z';
     <ProvenanceFooter
       client:load
       lang="de"
-      source="mempool.space + WhatToMine (BTC Difficulty #922371)"
-      fetchedAtIso={fixtureFetchedAt}
-      sourceUpdatedAtIso={fixtureFetchedAt}
-      blockHeight={922371}
-      snapshotId="solo-poisson-922371-de"
-      initialStatus="fresh"
-      freshTtlSec={180}
-      staleMaxSec={600}
+      source="mempool.space (Live BTC Difficulty)"
+      fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}
+      sourceUpdatedAtIso={oracleSnapshot?.sourceUpdatedAtIso ?? null}
+      blockHeight={btcBlockHeight}
+      blockHash={oracleSnapshot?.btc.blockHash ?? null}
+      snapshotId={oracleSnapshot?.snapshotId ?? null}
+      initialStatus={oracleSnapshot ? 'fresh' : 'offline'}
     />
   </section>
 </BaseLayout>

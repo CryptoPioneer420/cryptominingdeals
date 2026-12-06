@@ -1,16 +1,19 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
-import { getMinersByBrandSlug } from '@/lib/catalog';
+import { getMinersByBrandSlug, getLatestOracleSnapshot } from '@/lib/catalog';
 import {
   isAlgorithmProfitLaneEnabled,
   ALTCOIN_PROFIT_DISABLED_NOTICE,
 } from '@/config/gates';
 
 const { brand = 'bitmain' } = Astro.params;
-const miners = getMinersByBrandSlug(brand);
+const runtimeEnv = Astro.locals?.runtime?.env;
+const [miners, oracleSnapshot] = await Promise.all([
+  getMinersByBrandSlug(brand, runtimeEnv),
+  getLatestOracleSnapshot(runtimeEnv),
+]);
 const brandDisplay = miners[0]?.manufacturer ?? brand.toUpperCase();
-const fixtureFetchedAt = '2026-11-05T19:15:30Z';
 ---
 
 <BaseLayout
@@ -128,13 +131,13 @@ const fixtureFetchedAt = '2026-11-05T19:15:30Z';
     <ProvenanceFooter
       client:load
       lang="en"
-      source="normalized-data-v2.json (F04 Spec Snapshot)"
-      fetchedAtIso={fixtureFetchedAt}
-      sourceUpdatedAtIso={fixtureFetchedAt}
-      snapshotId={`brand-${brand}-v2`}
-      initialStatus="fresh"
-      freshTtlSec={360}
-      staleMaxSec={900}
+      source="Supabase F04 Catalog + Live Oracle Snapshot"
+      fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}
+      sourceUpdatedAtIso={oracleSnapshot?.sourceUpdatedAtIso ?? null}
+      blockHeight={oracleSnapshot?.btc.blockHeight ?? null}
+      blockHash={oracleSnapshot?.btc.blockHash ?? null}
+      snapshotId={oracleSnapshot?.snapshotId ?? null}
+      initialStatus={oracleSnapshot ? 'fresh' : 'offline'}
     />
   </section>
 </BaseLayout>

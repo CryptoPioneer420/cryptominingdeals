@@ -2,27 +2,33 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import MinerList from '@/components/islands/MinerList';
 import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
-import { getAllCatalogMiners } from '@/lib/catalog';
+import { getAllCatalogMiners, getLatestOracleSnapshot } from '@/lib/catalog';
+import {
+  DEFAULT_ELECTRICITY_COST_USD,
+  DEFAULT_POOL_FEE_PCT,
+} from '@/core/profitability';
 import { HOSTING_PROVIDERS } from '@/data';
 import type { AppSettings } from '@/types';
 
-const allCatalogMiners = getAllCatalogMiners();
+const runtimeEnv = Astro.locals?.runtime?.env;
+const [allCatalogMiners, oracleSnapshot] = await Promise.all([
+  getAllCatalogMiners(runtimeEnv),
+  getLatestOracleSnapshot(runtimeEnv),
+]);
 const featuredHosts = HOSTING_PROVIDERS.slice(0, 3);
 
 const defaultSettings: AppSettings = {
-  electricityCost: 0.045,
+  electricityCost: DEFAULT_ELECTRICITY_COST_USD,
   currency: 'USD',
   language: 'en',
   theme: 'light',
-  poolFee: 1.5,
+  poolFee: DEFAULT_POOL_FEE_PCT,
 };
-
-const fixtureFetchedAt = '2026-11-05T19:15:30Z';
 ---
 
 <BaseLayout
   title="CryptoMiningDeals — Nordic Clean Infrastructure & ASIC Fleet Registry"
-  description="Compare 457 ASIC miners, thermodynamic efficiency, global colocation facilities (from $0.048/kWh, MOQ from 1 unit), and vendor scam-protection audits."
+  description={`Compare ${allCatalogMiners.length} ASIC miners, thermodynamic efficiency, global colocation facilities, and vendor scam-protection audits.`}
   lang="en"
 >
   <div class="space-y-10">
@@ -46,7 +52,7 @@ const fixtureFetchedAt = '2026-11-05T19:15:30Z';
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-[#F6F8F7] dark:bg-[#0B1118] border nordic-border p-4 rounded-xl text-xs font-mono flex-shrink-0">
           <div>
             <div class="text-[#64748B] dark:text-[#94A3B8] text-[10px] uppercase">MONITORED HARDWARE</div>
-            <div class="text-base font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums mt-0.5">457 Models</div>
+            <div class="text-base font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums mt-0.5">{allCatalogMiners.length} Models</div>
             <div class="text-[10px] text-slate-400">Hydro / Air / Immersion</div>
           </div>
           <div>
@@ -68,8 +74,13 @@ const fixtureFetchedAt = '2026-11-05T19:15:30Z';
       </div>
     </section>
 
-    <!-- Main 457 Miner Catalog (Variant 3 Clean Nordic Table) -->
-    <MinerList client:load settings={defaultSettings} catalogMiners={allCatalogMiners} />
+    <!-- Main Miner Catalog (Variant 3 Clean Nordic Table) -->
+    <MinerList
+      client:load
+      settings={defaultSettings}
+      catalogMiners={allCatalogMiners}
+      oracleSnapshot={oracleSnapshot}
+    />
 
     <!-- Bottom Executive Modules: Colocation Hosting + Scam-Protection Desk -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -165,14 +176,13 @@ const fixtureFetchedAt = '2026-11-05T19:15:30Z';
     <ProvenanceFooter
       client:load
       lang="en"
-      source="mempool.space + litecoinspace + BlockCypher + CoinGecko/Kraken USD"
-      fetchedAtIso={fixtureFetchedAt}
-      sourceUpdatedAtIso={fixtureFetchedAt}
-      blockHeight={922371}
-      snapshotId="p15-fixture-922371"
-      initialStatus="fresh"
-      freshTtlSec={180}
-      staleMaxSec={600}
+      source="mempool.space + litecoinspace + BlockCypher + CoinGecko + Frankfurter ECB"
+      fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}
+      sourceUpdatedAtIso={oracleSnapshot?.sourceUpdatedAtIso ?? null}
+      blockHeight={oracleSnapshot?.btc.blockHeight ?? null}
+      blockHash={oracleSnapshot?.btc.blockHash ?? null}
+      snapshotId={oracleSnapshot?.snapshotId ?? null}
+      initialStatus={oracleSnapshot ? 'fresh' : 'offline'}
     />
   </div>
 </BaseLayout>

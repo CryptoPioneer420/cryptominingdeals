@@ -1,6 +1,10 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { getCatalogMiners, evaluateMinerSnapshotProfitability } from '@/lib/catalog';
+import {
+  getAllCatalogMiners,
+  getLatestOracleSnapshot,
+  evaluateMinerSnapshotProfitability,
+} from '@/lib/catalog';
 import { reportError } from '@/lib/error-reporting';
 
 const AlertSubscriptionSchema = z.object({
@@ -14,7 +18,7 @@ const AlertSubscriptionSchema = z.object({
   lang: z.enum(['de', 'en']).default('de'),
 });
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   try {
     const rawBody = await request.json();
     const parsed = AlertSubscriptionSchema.safeParse(rawBody);
@@ -31,21 +35,28 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     const payload = parsed.data;
-    const allMiners = getCatalogMiners();
+    const runtimeEnv = locals?.runtime?.env;
+    const [allMiners, snapshot] = await Promise.all([
+      getAllCatalogMiners(runtimeEnv),
+      getLatestOracleSnapshot(runtimeEnv),
+    ]);
     const selectedMiners = allMiners.filter((m) => payload.minerIds.includes(m.id));
 
     const evaluations = selectedMiners.map((miner) => {
-      const { profitability, provenance } = evaluateMinerSnapshotProfitability(
+      const result = evaluateMinerSnapshotProfitability(
         miner,
+        snapshot,
         payload.electricityRateUsd,
-        payload.poolFeePct / 100
+        'USD',
+        payload.poolFeePct
       );
-      const currentNetUsd = profitability.currentNetProfit ?? 0;
-      const estHardwarePriceUsd = miner.price > 0 ? miner.price : 3200;
-      const currentRoiDays = currentNetUsd > 0 ? Math.ceil(estHardwarePriceUsd / currentNetUsd) : null;
+      const calculable = result.status === 'ok';
+      const currentNetUsd = result.netProfitUsdPerDay ?? 0;
+      const currentRoiDays =
+        result.roiDays !== null ? Math.ceil(result.roiDays) : null;
 
       let conditionCurrentlyMet = false;
-      if (profitability.calculable) {
+      if (calculable) {
         if (payload.triggerType === 'daily_net_profit_gte') {
           conditionCurrentlyMet = currentNetUsd >= payload.thresholdValue;
         } else if (payload.triggerType === 'roi_days_lte') {
@@ -60,12 +71,13 @@ export const POST: APIRoute = async ({ request }) => {
         minerId: miner.id,
         minerName: miner.name,
         algorithm: miner.algorithm,
-        calculable: profitability.calculable,
-        currentNetUsdPerDay: Number(currentNetUsd.toFixed(2)),
+        calculable,
+        status: result.status,
+        currentNetUsdPerDay: calculable ? Number(currentNetUsd.toFixed(2)) : null,
         currentRoiDays,
-        breakEvenElectricityUsd: profitability.breakEvenElectricity,
+        breakEvenElectricityUsd: result.breakEvenElectricityUsdPerKwh,
         conditionCurrentlyMet,
-        snapshotId: provenance.snapshotId,
+        snapshotId: snapshot?.snapshotId ?? null,
       };
     });
 

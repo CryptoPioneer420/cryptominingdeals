@@ -2,11 +2,17 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Search, ArrowUp, ArrowDown, Scale, Heart } from 'lucide-react';
 import { AppSettings, SortField, SortDirection, CoolingType, Miner, Currency } from '@/types';
 import {
-  calculateFinancials,
   formatCurrency,
   getTranslation,
   ROI_STATIONARY_LABEL,
 } from '@/utils';
+import {
+  calculateProfitability,
+  toBaseHashrate,
+  DEFAULT_POOL_FEE_PCT,
+  type LiveOracleSnapshot,
+  type ProfitabilityResult,
+} from '@/core/profitability';
 import { ALTCOIN_PROFIT_DISABLED_NOTICE } from '@/config/gates';
 import { useMiners } from '@/context/MinerContext';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -22,6 +28,7 @@ interface MinerListProps {
   settings: AppSettings;
   initialCoolingFilter?: CoolingType | null;
   catalogMiners?: Miner[];
+  oracleSnapshot?: LiveOracleSnapshot | null;
 }
 
 function getMinerDetailHref(miner: Miner, lang: 'en' | 'de'): string {
@@ -38,12 +45,13 @@ const MinerList: React.FC<MinerListProps> = ({
   settings,
   initialCoolingFilter = null,
   catalogMiners,
+  oracleSnapshot = null,
 }) => {
   usePageTitle('ASIC Miners');
   const [categoryFilter, setCategoryFilter] = useState<CoolingType | null>(initialCoolingFilter);
   const t = (key: string) => getTranslation(settings.language, 'miners', key);
   const tc = (key: string) => getTranslation(settings.language, 'categories', key);
-  const { miners: contextMiners, coins, compareList, toggleCompare } = useMiners();
+  const { miners: contextMiners, compareList, toggleCompare } = useMiners();
   const miners = catalogMiners && catalogMiners.length > 0 ? catalogMiners : contextMiners;
   const { isInWatchlist, toggleWatchlist } = useWatchlist();
   const { user } = useAuth();
@@ -90,11 +98,35 @@ const MinerList: React.FC<MinerListProps> = ({
   const allAlgorithms = Array.from(new Set(miners.map((m) => m.algorithm))) as string[];
 
   const processedMiners = useMemo(() => {
-    return miners.map((miner) => ({
-      ...miner,
-      financials: calculateFinancials(miner, activeElectricityCost, activeCurrency, coins),
-    }));
-  }, [miners, coins, activeElectricityCost, activeCurrency]);
+    return miners.map((miner) => {
+      const hashrateBase =
+        miner.hashrateBase ?? toBaseHashrate(miner.hashrate, miner.hashrateUnit) ?? 0;
+      const pueOverheadFactor =
+        miner.cooling === 'Hydro'
+          ? (miner.cooling_infra_spec?.pue_overhead_factor ?? 0.05)
+          : miner.cooling === 'Immersion'
+          ? (miner.cooling_infra_spec?.pue_overhead_factor ?? 0.03)
+          : 0;
+      const profitResult: ProfitabilityResult = calculateProfitability({
+        algorithm: miner.algorithm,
+        hashrateBase,
+        powerWatts: miner.power,
+        electricityPrice: {
+          value: activeElectricityCost,
+          currency: activeCurrency,
+        },
+        poolFeePct: settings.poolFee ?? DEFAULT_POOL_FEE_PCT,
+        pueOverheadFactor,
+        hardwarePriceUsd: miner.price > 0 ? miner.price : null,
+        snapshot: oracleSnapshot,
+      });
+
+      return {
+        ...miner,
+        profitResult,
+      };
+    });
+  }, [miners, oracleSnapshot, activeElectricityCost, activeCurrency, settings.poolFee]);
 
   const filteredMiners = useMemo(() => {
     let result = processedMiners;
@@ -122,10 +154,12 @@ const MinerList: React.FC<MinerListProps> = ({
     }
 
     return result.sort((a, b) => {
-      // Disabled profit lanes always sort below active profit lanes when sorting by profit or roi
+      // Non-ok profit lanes always sort below active profit lanes when sorting by profit or roi
       if (sortField === 'profit' || sortField === 'roi') {
-        if (a.financials.profitLaneDisabled && !b.financials.profitLaneDisabled) return 1;
-        if (!a.financials.profitLaneDisabled && b.financials.profitLaneDisabled) return -1;
+        const aOk = a.profitResult.status === 'ok';
+        const bOk = b.profitResult.status === 'ok';
+        if (!aOk && bOk) return 1;
+        if (aOk && !bOk) return -1;
       }
 
       let valA: number | string = 0;
@@ -133,12 +167,12 @@ const MinerList: React.FC<MinerListProps> = ({
 
       switch (sortField) {
         case 'profit':
-          valA = a.financials.dailyProfit;
-          valB = b.financials.dailyProfit;
+          valA = a.profitResult.netProfitPerDay ?? -Infinity;
+          valB = b.profitResult.netProfitPerDay ?? -Infinity;
           break;
         case 'hashrate':
-          valA = a.hashrate;
-          valB = b.hashrate;
+          valA = a.hashrateBase ?? a.hashrate;
+          valB = b.hashrateBase ?? b.hashrate;
           break;
         case 'power':
           valA = a.power;
@@ -149,8 +183,11 @@ const MinerList: React.FC<MinerListProps> = ({
           valB = b.name;
           break;
         case 'roi':
-          valA = a.financials.roiDays;
-          valB = b.financials.roiDays;
+          if (a.profitResult.roiDays === null && b.profitResult.roiDays === null) return 0;
+          if (a.profitResult.roiDays === null) return 1;
+          if (b.profitResult.roiDays === null) return -1;
+          valA = a.profitResult.roiDays;
+          valB = b.profitResult.roiDays;
           break;
       }
 
@@ -463,33 +500,40 @@ const MinerList: React.FC<MinerListProps> = ({
                         {miner.cooling}
                       </span>
                     </td>
-                    {miner.financials.profitLaneDisabled ? (
+                    {miner.profitResult.status === 'unsupported' ? (
                       <td
                         colSpan={2}
                         className="p-4 text-right text-xs text-amber-300 bg-amber-950/20 max-w-xs"
                       >
                         {disabledNoticeText}
                       </td>
+                    ) : miner.profitResult.status === 'unavailable' ? (
+                      <td
+                        colSpan={2}
+                        className="p-4 text-right text-xs text-slate-400 bg-slate-900/40 max-w-xs"
+                      >
+                        {uiLang === 'de' ? 'Daten nicht verfügbar' : 'Data unavailable'}
+                      </td>
                     ) : (
                       <>
                         <td className="p-4 text-right font-mono tabular-nums">
                           <div
                             className={`font-bold text-base ${
-                              miner.financials.dailyProfit >= 0
+                              (miner.profitResult.netProfitPerDay ?? 0) >= 0
                                 ? 'text-emerald-400'
                                 : 'text-rose-400'
                             }`}
                           >
-                            {formatCurrency(miner.financials.dailyProfit, activeCurrency)}
+                            {formatCurrency(miner.profitResult.netProfitPerDay ?? 0, activeCurrency)}
                           </div>
                           <div className="text-xs text-slate-400">
-                            Rev: {formatCurrency(miner.financials.dailyRevenue, activeCurrency)}
+                            Rev: {formatCurrency(miner.profitResult.netRevenuePerDay ?? 0, activeCurrency)}
                           </div>
-                          {miner.power > 0 && miner.financials.dailyRevenue > 0 && (
+                          {miner.profitResult.breakEvenElectricityPerKwh !== null && (
                             <div className="text-[10px] text-amber-300/90 mt-0.5">
                               Break-Even:{' '}
                               {formatCurrency(
-                                miner.financials.dailyRevenue / ((miner.power / 1000) * 24),
+                                miner.profitResult.breakEvenElectricityPerKwh,
                                 activeCurrency
                               )}
                               /kWh
@@ -497,10 +541,10 @@ const MinerList: React.FC<MinerListProps> = ({
                           )}
                         </td>
                         <td className="p-4 text-right font-mono tabular-nums text-slate-300">
-                          {miner.financials.roiDays === Infinity ? (
-                            <span className="text-slate-500">Never</span>
+                          {miner.profitResult.roiDays === null ? (
+                            <span className="text-slate-500">—</span>
                           ) : (
-                            `${Math.round(miner.financials.roiDays)} ${t('days').toLowerCase()}`
+                            `${Math.ceil(miner.profitResult.roiDays)} ${t('days').toLowerCase()}`
                           )}
                         </td>
                       </>

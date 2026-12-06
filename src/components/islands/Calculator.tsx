@@ -11,7 +11,12 @@ import {
   isAlgorithmProfitLaneEnabled,
   ALTCOIN_PROFIT_DISABLED_NOTICE,
 } from '@/config/gates';
-import { EXCHANGE_RATES } from '@/data';
+import {
+  calculateProfitability,
+  toBaseHashrate,
+  DEFAULT_POOL_FEE_PCT,
+  type LiveOracleSnapshot,
+} from '@/core/profitability';
 import { HOSTING_PROVIDERS } from '@/data/hosting-providers';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import {
@@ -23,22 +28,31 @@ import {
 interface CalculatorProps {
   settings: AppSettings;
   initialMiner?: Miner;
+  oracleSnapshot?: LiveOracleSnapshot | null;
 }
 
-const Calculator: React.FC<CalculatorProps> = ({ settings, initialMiner }) => {
+const Calculator: React.FC<CalculatorProps> = ({
+  settings,
+  initialMiner,
+  oracleSnapshot = null,
+}) => {
   usePageTitle('Mining Calculator');
   const t = (key: string) => getTranslation(settings.language, 'calculator', key);
   const [elecCost, setElecCost] = useState(settings.electricityCost);
   const [homeElecBaseline, setHomeElecBaseline] = useState(settings.electricityCost);
   const [selectedHostId, setSelectedHostId] = useState<string>('custom');
   const [activeCurrency, setActiveCurrency] = useState<Currency>(settings.currency);
-  const [hardwareCost, setHardwareCost] = useState(initialMiner ? initialMiner.price : 2000);
+  const [hardwareCost, setHardwareCost] = useState(initialMiner ? initialMiner.price : 0);
   const [hashrate, setHashrate] = useState(initialMiner ? initialMiner.hashrate : 100);
   const [power, setPower] = useState(initialMiner ? initialMiner.power : 3000);
-  const [poolFee, setPoolFee] = useState(settings.poolFee || 2); // %
+  const [poolFee, setPoolFee] = useState(settings.poolFee ?? DEFAULT_POOL_FEE_PCT); // %
   const [ltcOnlyMode, setLtcOnlyMode] = useState(false);
 
-  const currencyRate = EXCHANGE_RATES[activeCurrency];
+  const fxRate =
+    activeCurrency === 'USD'
+      ? 1
+      : oracleSnapshot?.fxRates?.[activeCurrency] ?? null;
+  const currencyRate = fxRate ?? 1;
 
   const compatibleHosts = useMemo(() => {
     const cooling = initialMiner?.cooling;
@@ -79,32 +93,53 @@ const Calculator: React.FC<CalculatorProps> = ({ settings, initialMiner }) => {
   const profitLaneEnabled = isAlgorithmProfitLaneEnabled(algo);
   const isScrypt = algo.toLowerCase() === 'scrypt';
 
-  // Scrypt merged mining vs optional LTC-only mode
-  const revenuePerUnit = isScrypt
-    ? ltcOnlyMode
-      ? 0.004
-      : 0.017
-    : 0.085;
+  const hashrateUnit = initialMiner?.hashrateUnit ?? 'TH/s';
+  const hashrateBase = toBaseHashrate(hashrate, hashrateUnit) ?? 0;
+  const pueOverheadFactor =
+    initialMiner?.cooling === 'Hydro'
+      ? (initialMiner.cooling_infra_spec?.pue_overhead_factor ?? 0.05)
+      : initialMiner?.cooling === 'Immersion'
+      ? (initialMiner.cooling_infra_spec?.pue_overhead_factor ?? 0.03)
+      : 0;
 
-  const grossIncomeDayUSD = hashrate * revenuePerUnit;
-  const poolFeeCostUSD = grossIncomeDayUSD * (poolFee / 100);
-  const elecCostDayUSD = (power / 1000) * 24 * (elecCost / currencyRate);
-  const netProfitDayUSD = grossIncomeDayUSD - poolFeeCostUSD - elecCostDayUSD;
+  const profitResult = calculateProfitability({
+    algorithm: algo,
+    hashrateBase,
+    powerWatts: power,
+    electricityPrice: { value: elecCost, currency: activeCurrency },
+    poolFeePct: poolFee,
+    pueOverheadFactor,
+    hardwarePriceUsd: hardwareCost > 0 && fxRate !== null ? hardwareCost / fxRate : null,
+    snapshot: oracleSnapshot,
+    ltcOnlyMode,
+  });
 
-  const grossIncomeDay = grossIncomeDayUSD * currencyRate;
-  const elecCostDay = (power / 1000) * 24 * elecCost;
-  const netProfitDay = netProfitDayUSD * currencyRate;
-  const netProfitMonth = netProfitDay * 30;
-  const roiDays = netProfitDay > 0 ? hardwareCost / netProfitDay : Infinity;
+  const grossIncomeDay = profitResult.grossRevenuePerDay;
+  const elecCostDay = profitResult.electricityCostPerDay;
+  const netProfitDay = profitResult.netProfitPerDay;
+  const netProfitMonth = netProfitDay !== null ? netProfitDay * 30 : null;
+  const roiDays = profitResult.roiDays;
 
-  // Compare with best compatible colocation rate (in USD converted to activeCurrency)
+  // Compare with best compatible colocation rate using the same profitability core
   const bestHost = compatibleHosts[0] ?? HOSTING_PROVIDERS[0];
-  const bestHostRateInCurrency = Number((bestHost.pricePerKwh * currencyRate).toFixed(4));
-  const bestHostNetDay =
-    grossIncomeDay -
-    grossIncomeDay * (poolFee / 100) -
-    (power / 1000) * 24 * bestHostRateInCurrency;
-  const hostingAdvantagePerMonth = (bestHostNetDay - netProfitDay) * 30;
+  const bestHostResult = calculateProfitability({
+    algorithm: algo,
+    hashrateBase,
+    powerWatts: power,
+    electricityPrice: { value: bestHost.pricePerKwh, currency: 'USD' },
+    poolFeePct: poolFee,
+    pueOverheadFactor,
+    hardwarePriceUsd: null,
+    snapshot: oracleSnapshot,
+    ltcOnlyMode,
+  });
+  const hostingAdvantagePerMonth =
+    bestHostResult.status === 'ok' &&
+    bestHostResult.netProfitUsdPerDay !== null &&
+    profitResult.netProfitUsdPerDay !== null &&
+    fxRate !== null
+      ? (bestHostResult.netProfitUsdPerDay - profitResult.netProfitUsdPerDay) * fxRate * 30
+      : null;
 
   return (
     <div className="bg-[#111827] rounded-xl shadow-sm border border-slate-800/80 p-6 text-slate-100">
@@ -167,8 +202,30 @@ const Calculator: React.FC<CalculatorProps> = ({ settings, initialMiner }) => {
         >
           {ALTCOIN_PROFIT_DISABLED_NOTICE[uiLang]}
         </div>
+      ) : profitResult.status === 'unavailable' ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200 space-y-1"
+        >
+          <div className="font-bold">
+            {uiLang === 'de' ? 'Daten nicht verfügbar' : 'Data unavailable'}
+          </div>
+          <p className="text-xs text-rose-200/80">
+            {uiLang === 'de'
+              ? 'Der Live-Orakel-Snapshot fehlt oder ist älter als 6 Stunden. Der Rechner ist sicherheitshalber deaktiviert.'
+              : 'Live oracle snapshot is missing or older than 6 hours. Calculator is disabled for safety.'}
+          </p>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="space-y-4">
+          {profitResult.freshness === 'stale' && (
+            <div className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs font-mono text-amber-200">
+              {uiLang === 'de'
+                ? 'Hinweis: Orakel-Daten veraltet (>30 Min.)'
+                : 'Notice: Oracle data stale (>30 min)'}
+            </div>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Inputs */}
           <div className="space-y-4">
             <div>
@@ -255,23 +312,23 @@ const Calculator: React.FC<CalculatorProps> = ({ settings, initialMiner }) => {
             <div className="flex justify-between items-center pb-4 border-b border-slate-800/80">
               <span className="text-slate-400 text-sm">{t('grossIncome')}</span>
               <span className="font-mono tabular-nums font-medium text-slate-100">
-                {formatCurrency(grossIncomeDay, activeCurrency)}
+                {grossIncomeDay !== null ? formatCurrency(grossIncomeDay, activeCurrency) : '—'}
               </span>
             </div>
             <div className="flex justify-between items-center pb-4 border-b border-slate-800/80">
               <span className="text-slate-400 text-sm">{t('elecCostDaily')}</span>
               <span className="font-mono tabular-nums font-medium text-rose-400">
-                -{formatCurrency(elecCostDay, activeCurrency)}
+                {elecCostDay !== null ? `-${formatCurrency(elecCostDay, activeCurrency)}` : '—'}
               </span>
             </div>
             <div className="flex justify-between items-center pb-4 border-b border-slate-800/80">
               <span className="text-slate-400 text-sm">{t('netProfit')}</span>
               <span
                 className={`font-mono tabular-nums font-bold text-lg ${
-                  netProfitDay >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  (netProfitDay ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
-                {formatCurrency(netProfitDay, activeCurrency)}
+                {netProfitDay !== null ? formatCurrency(netProfitDay, activeCurrency) : '—'}
               </span>
             </div>
 
@@ -280,40 +337,45 @@ const Calculator: React.FC<CalculatorProps> = ({ settings, initialMiner }) => {
                 <p className="text-[11px] font-mono text-slate-400 uppercase">{t('monthlyProfit')}</p>
                 <p
                   className={`font-mono tabular-nums font-bold mt-1 ${
-                    netProfitMonth >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    (netProfitMonth ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
                   }`}
                 >
-                  {formatCurrency(netProfitMonth, activeCurrency)}
+                  {netProfitMonth !== null ? formatCurrency(netProfitMonth, activeCurrency) : '—'}
                 </p>
               </div>
               <div className="bg-[#111827] p-3 rounded-lg border border-slate-800/80">
                 <p className="text-[11px] font-mono text-slate-400 uppercase">{t('estRoi')}</p>
                 <p className="font-mono tabular-nums font-bold text-slate-100 mt-1">
-                  {roiDays === Infinity || roiDays < 0 || hardwareCost <= 0
+                  {hardwareCost <= 0
+                    ? '—'
+                    : roiDays === null
                     ? t('never')
                     : `${Math.ceil(roiDays)} ${t('days')}`}
                 </p>
               </div>
             </div>
 
-            {selectedHostId === 'custom' && hostingAdvantagePerMonth > 5 && (
-              <div className="rounded-lg border border-sky-500/30 bg-sky-950/20 p-3 text-xs font-mono flex items-center justify-between gap-2">
-                <span className="text-slate-300">
-                  {uiLang === 'de'
-                    ? `Colocation-Vorteil (${bestHost.name} @ $${bestHost.pricePerKwh}/kWh):`
-                    : `Colocation Advantage (${bestHost.name} @ $${bestHost.pricePerKwh}/kWh):`}
-                </span>
-                <span className="text-sky-300 font-bold whitespace-nowrap">
-                  +{formatCurrency(hostingAdvantagePerMonth, activeCurrency)} /{' '}
-                  {uiLang === 'de' ? 'Monat' : 'mo'}
-                </span>
-              </div>
-            )}
+            {selectedHostId === 'custom' &&
+              hostingAdvantagePerMonth !== null &&
+              hostingAdvantagePerMonth > 5 && (
+                <div className="rounded-lg border border-sky-500/30 bg-sky-950/20 p-3 text-xs font-mono flex items-center justify-between gap-2">
+                  <span className="text-slate-300">
+                    {uiLang === 'de'
+                      ? `Colocation-Vorteil (${bestHost.name} @ $${bestHost.pricePerKwh}/kWh):`
+                      : `Colocation Advantage (${bestHost.name} @ $${bestHost.pricePerKwh}/kWh):`}
+                  </span>
+                  <span className="text-sky-300 font-bold whitespace-nowrap">
+                    +{formatCurrency(hostingAdvantagePerMonth, activeCurrency)} /{' '}
+                    {uiLang === 'de' ? 'Monat' : 'mo'}
+                  </span>
+                </div>
+              )}
 
             <p className="text-[11px] text-slate-400 pt-2">
               {ROI_STATIONARY_LABEL[uiLang]}
             </p>
           </div>
+        </div>
         </div>
       )}
     </div>

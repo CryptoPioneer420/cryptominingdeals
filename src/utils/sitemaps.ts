@@ -1,4 +1,8 @@
-import { getAllCatalogMiners, getSoloMiningDevices } from '@/lib/catalog';
+import {
+  getAllCatalogMiners,
+  getLatestOracleSnapshot,
+  getSoloMiningDevices,
+} from '@/lib/catalog';
 
 const DEFAULT_ORIGIN = 'https://cryptominingdeals.com';
 
@@ -86,9 +90,12 @@ function renderBilingualUrlPair(
   return `${renderNode(enUrl)}\n${renderNode(deUrl)}`;
 }
 
-export function generateSitemapHubsXml(siteOrigin = DEFAULT_ORIGIN): string {
+export async function generateSitemapHubsXml(
+  siteOrigin = DEFAULT_ORIGIN,
+  runtimeEnv?: Record<string, unknown>
+): Promise<string> {
   const origin = normalizeOrigin(siteOrigin);
-  const miners = getAllCatalogMiners();
+  const miners = await getAllCatalogMiners(runtimeEnv);
 
   const brandSlugs = Array.from(
     new Set(
@@ -118,9 +125,12 @@ export function generateSitemapHubsXml(siteOrigin = DEFAULT_ORIGIN): string {
   ].join('\n');
 }
 
-export function generateSitemapModelsXml(siteOrigin = DEFAULT_ORIGIN): string {
+export async function generateSitemapModelsXml(
+  siteOrigin = DEFAULT_ORIGIN,
+  runtimeEnv?: Record<string, unknown>
+): Promise<string> {
   const origin = normalizeOrigin(siteOrigin);
-  const miners = getAllCatalogMiners();
+  const miners = await getAllCatalogMiners(runtimeEnv);
 
   const blocks = miners.map((miner) => {
     const brand = (miner.brand_slug || 'unknown').toLowerCase();
@@ -137,9 +147,13 @@ export function generateSitemapModelsXml(siteOrigin = DEFAULT_ORIGIN): string {
   ].join('\n');
 }
 
-export function generateSitemapSoloXml(siteOrigin = DEFAULT_ORIGIN): string {
+export async function generateSitemapSoloXml(
+  siteOrigin = DEFAULT_ORIGIN,
+  runtimeEnv?: Record<string, unknown>
+): Promise<string> {
   const origin = normalizeOrigin(siteOrigin);
-  const soloDevices = getSoloMiningDevices();
+  const snapshot = await getLatestOracleSnapshot(runtimeEnv);
+  const soloDevices = await getSoloMiningDevices(snapshot?.btc.difficulty ?? null, runtimeEnv);
 
   const blocks = soloDevices.map((device) =>
     renderBilingualUrlPair(origin, `/solo-mining/${device.slug}`, '0.8', 'daily')

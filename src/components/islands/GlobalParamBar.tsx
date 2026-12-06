@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { Currency } from '@/types';
+import { DEFAULT_ELECTRICITY_COST_USD } from '@/core/profitability';
 
 export const GLOBAL_PARAMS_STORAGE_KEY = 'cmd_global_params_v2';
 export const GLOBAL_PARAMS_EVENT = 'cmd:global-params-change';
@@ -19,7 +20,7 @@ export interface GlobalParamBarProps {
 }
 
 export function readStoredGlobalParams(
-  fallbackElec = 0.045,
+  fallbackElec = DEFAULT_ELECTRICITY_COST_USD,
   fallbackCurrency: Currency = 'USD'
 ): GlobalParamsPayload {
   if (typeof window === 'undefined') {
@@ -48,7 +49,7 @@ const GlobalParamBar: React.FC<GlobalParamBarProps> = ({
   lang,
   enUrl,
   deUrl,
-  defaultElectricityCost = 0.045,
+  defaultElectricityCost = DEFAULT_ELECTRICITY_COST_USD,
   defaultCurrency = 'USD',
 }) => {
   const [electricityCost, setElectricityCost] = useState<number>(defaultElectricityCost);
