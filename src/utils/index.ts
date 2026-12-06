@@ -1,14 +1,10 @@
 export {
-  getCoinForMiner,
-  calculateFinancials,
-  calculateHeatRecovery,
-  calculateCoinsPerDay,
-  calculatePhase1Profitability,
   calculateBtcSoloOdds,
-  BTC_SOLO_REFERENCE_DIFFICULTY,
+  normalizeHashrateToHs,
   BTC_SOLO_REFERENCE_DEVICES,
   ROI_STATIONARY_LABEL,
   LTC_ONLY_FALLBACK_LABEL,
+  TWO_POW_32,
 } from './calculations';
 export { formatCurrency, formatHashrate } from './formatting';
 export { getTranslation } from './i18n';

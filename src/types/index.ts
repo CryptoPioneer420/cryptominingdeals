@@ -126,6 +126,7 @@ export interface Miner {
   releaseDate: string;
   hashrate: number;
   hashrateUnit: string;
+  hashrateBase?: number;
   algorithm: string; // Flexible string from CSV
   power: number; // Watts
   noise: number; // dB

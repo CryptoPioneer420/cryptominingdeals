@@ -26,11 +26,12 @@ import {
 } from '../src/services/oracles';
 import {
   calculateBtcSoloOdds,
-  BTC_SOLO_REFERENCE_DIFFICULTY,
   BTC_SOLO_REFERENCE_DEVICES,
-  calculatePhase1Profitability,
-  calculateFinancials,
 } from '../src/utils/calculations';
+import {
+  calculateProfitability,
+  type LiveOracleSnapshot,
+} from '../src/core/profitability';
 import {
   UI_TRUST_BADGES,
   ALLOWED_BADGE_KEYS,
@@ -185,26 +186,41 @@ describe('Phase 1.5 Compliance Suite — Gates, F04, F03, Solo-Poisson, Altcoin 
       expect(priceEval.status).toBe('conflict');
       expect(priceEval.priceUsd).toBeNull();
 
-      // Verify downstream profitability also returns null Net when price oracle is in conflict
-      const prof = calculatePhase1Profitability({
-        algorithm: 'SHA-256',
-        hashrateHs: 200e12,
-        powerWatts: 3500,
-        coolingType: 'air',
-        electricityRateUsdPerKwh: 0.08,
-        poolFeeRatio: 0.015,
-        knownCapexUsd: 3500,
-        btcOracle: {
-          coin: 'BTC',
-          difficulty: BTC_SOLO_REFERENCE_DIFFICULTY,
+      // Verify downstream profitability returns unavailable when price oracle is in conflict (null price)
+      const conflictSnapshot: LiveOracleSnapshot = {
+        snapshotId: 'conflict-test',
+        mode: 'F03_STANDARD',
+        fetchedAtIso: new Date(nowMs).toISOString(),
+        sourceUpdatedAtIso: new Date(fetchedAtMs).toISOString(),
+        freshnessStatus: 'conflict',
+        responseSha256: 'conflict-sha',
+        btc: {
+          priceUsd: priceEval.priceUsd,
+          difficulty: 148364561003867.4,
           blockReward: 3.125,
-          priceUsd: priceEval.priceUsd ?? NaN,
-          status: priceEval.status,
-          timestampMs: fetchedAtMs,
+          blockHeight: 922371,
+          source: 'mempool.space',
         },
+        ltc: { priceUsd: null, difficulty: null, blockReward: null, blockHeight: null, source: '' },
+        doge: { priceUsd: null, difficulty: null, blockReward: null, blockHeight: null, source: '' },
+        fxRates: { USD: 1 },
+        fxSource: 'USD',
+        fxUpdatedAtIso: null,
+      };
+
+      const prof = calculateProfitability({
+        algorithm: 'SHA-256',
+        hashrateBase: 200e12,
+        powerWatts: 3500,
+        electricityPrice: { value: 0.08, currency: 'USD' },
+        poolFeePct: 1.5,
+        pueOverheadFactor: 0,
+        hardwarePriceUsd: 3500,
+        snapshot: conflictSnapshot,
+        nowMs,
       });
-      expect(prof.calculable).toBe(false);
-      expect(prof.currentNetProfit).toBeNull();
+      expect(prof.status).toBe('unavailable');
+      expect(prof.netProfitUsdPerDay).toBeNull();
       expect(prof.roiDays).toBeNull();
     });
 
@@ -392,9 +408,10 @@ describe('Phase 1.5 Compliance Suite — Gates, F04, F03, Solo-Poisson, Altcoin 
 
   describe('4. Solo-Poisson-Tests (P1-MATH-02 with -Math.expm1)', () => {
     it('computes exact Poisson odds for Bitaxe Gamma 601 (1.2 TH/s = 1.2e12 H/s) against D = 148364561003867.4', () => {
+      const refDiff = 148364561003867.4;
       const bitaxe = calculateBtcSoloOdds(
         BTC_SOLO_REFERENCE_DEVICES.BITAXE_GAMMA_601.hashrateHs,
-        BTC_SOLO_REFERENCE_DIFFICULTY
+        refDiff
       );
       expect(bitaxe).not.toBeNull();
       expect(bitaxe!.lambdaDay).toBeCloseTo(1.6270651812466152e-7, 18);
@@ -406,9 +423,10 @@ describe('Phase 1.5 Compliance Suite — Gates, F04, F03, Solo-Poisson, Altcoin 
     });
 
     it('computes exact Poisson odds for NerdQAxe++ BM1370 (4.8 TH/s = 4.8e12 H/s) against D = 148364561003867.4', () => {
+      const refDiff = 148364561003867.4;
       const nerdqaxe = calculateBtcSoloOdds(
         BTC_SOLO_REFERENCE_DEVICES.NERDQAXE_PLUS_PLUS_BM1370.hashrateHs,
-        BTC_SOLO_REFERENCE_DIFFICULTY
+        refDiff
       );
       expect(nerdqaxe).not.toBeNull();
       expect(nerdqaxe!.lambdaDay).toBeCloseTo(6.508260724986461e-7, 18);
@@ -431,50 +449,24 @@ describe('Phase 1.5 Compliance Suite — Gates, F04, F03, Solo-Poisson, Altcoin 
 
       for (const algo of ['zkSNARK', 'Equihash', 'RandomX', 'Blake3']) {
         expect(isAlgorithmProfitLaneEnabled(algo)).toBe(false);
-        const prof = calculatePhase1Profitability({
+        const prof = calculateProfitability({
           algorithm: algo,
-          hashrateHs: 300e6,
+          hashrateBase: 300e6,
           powerWatts: 500,
-          coolingType: 'air',
-          electricityRateUsdPerKwh: 0.08,
-          poolFeeRatio: 0.015,
-          knownCapexUsd: 1500,
+          electricityPrice: { value: 0.08, currency: 'USD' },
+          poolFeePct: 1.5,
+          pueOverheadFactor: 0,
+          hardwarePriceUsd: 1500,
+          snapshot: null,
         });
-        expect(prof.calculable).toBe(false);
-        expect(prof.currentNetProfit).toBeNull();
-        expect(prof.breakEvenElectricity).toBeNull();
+        expect(prof.status).toBe('unsupported');
+        expect(prof.netProfitUsdPerDay).toBeNull();
+        expect(prof.breakEvenElectricityUsdPerKwh).toBeNull();
         expect(prof.roiDays).toBeNull();
-        expect(prof.disabledNoticeDe).toBe(
-          'Rentabilitätsberechnung für diesen Algorithmus derzeit deaktiviert (Einheiten- und Orakel-Verifikation ausstehend)'
-        );
       }
-
-      // Legacy financial wrapper also respects the gate
-      const fin = calculateFinancials(
-        {
-          id: 'goldshell-al-box',
-          name: 'Goldshell AL-BOX',
-          manufacturer: 'Goldshell',
-          releaseDate: '2024-05',
-          hashrate: 360,
-          hashrateUnit: 'GH/s',
-          algorithm: 'Blake3',
-          power: 180,
-          noise: 35,
-          cooling: 'Air',
-          price: 800,
-          minableCoins: ['ALPH'],
-          vendorLinks: [],
-        },
-        0.08,
-        'USD',
-        []
+      expect(ALTCOIN_PROFIT_DISABLED_NOTICE.de).toBe(
+        'Rentabilitätsberechnung für diesen Algorithmus derzeit deaktiviert (Einheiten- und Orakel-Verifikation ausstehend)'
       );
-      expect(fin.profitLaneDisabled).toBe(true);
-      expect(fin.disabledNoticeDe).toBe(ALTCOIN_PROFIT_DISABLED_NOTICE.de);
-      expect(fin.currentNetProfit).toBeNull();
-      expect(fin.breakEvenElectricity).toBeNull();
-      expect(fin.roiDaysNullable).toBeNull();
     });
   });
 
