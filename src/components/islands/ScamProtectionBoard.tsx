@@ -974,8 +974,8 @@ const ScamProtectionBoard: React.FC<ScamProtectionBoardProps> = ({
           <div className="bg-[#0B0F17] border border-slate-800 rounded-xl p-5 text-xs font-mono text-slate-300 space-y-2">
             <p>
               {isDe
-                ? 'Solange das Sicherheits-Gate PUBLIC_RENDER_VENDOR_LABELS = false steht, werden namentliche Händler-Warnlabels nur im autorisierten Admin-Audit-Modus (?admin_preview=cmd-local-audit-2026) ausgespielt. Bei als scam:* eingestuften Domains ist der Outbound-Link jedoch auch öffentlich zu 100 % technisch gesperrt (Regel M4).'
-                : 'While the safety gate PUBLIC_RENDER_VENDOR_LABELS = false is active, named vendor warning labels are only rendered in authorized Admin-Audit mode (?admin_preview=cmd-local-audit-2026). Outbound links to scam:* domains remain 100% technically blocked at all times (Rule M4).'}
+                ? 'Solange das Sicherheits-Gate PUBLIC_RENDER_VENDOR_LABELS = false steht, werden namentliche Händler-Warnlabels nur im autorisierten Admin-Audit-Modus (?admin_preview=<SECRET>) ausgespielt. Bei als scam:* eingestuften Domains ist der Outbound-Link jedoch auch öffentlich zu 100 % technisch gesperrt (Regel M4).'
+                : 'While the safety gate PUBLIC_RENDER_VENDOR_LABELS = false is active, named vendor warning labels are only rendered in authorized Admin-Audit mode (?admin_preview=<SECRET>). Outbound links to scam:* domains remain 100% technically blocked at all times (Rule M4).'}
             </p>
           </div>
         )}

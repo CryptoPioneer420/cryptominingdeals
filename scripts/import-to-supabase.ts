@@ -8,7 +8,7 @@
  * - Uses upsert to handle re-runs safely
  *
  * Required env vars in .env.local:
- *   VITE_SUPABASE_URL
+ *   SUPABASE_URL (or PUBLIC_SUPABASE_URL)
  *   SUPABASE_SERVICE_ROLE_KEY
  *
  * Usage:
@@ -244,12 +244,12 @@ async function main() {
   console.log('='.repeat(60));
 
   // Check env vars
-  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
     console.error('\nError: Missing Supabase credentials in .env.local');
-    console.error('Required: VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY');
+    console.error('Required: SUPABASE_URL (or PUBLIC_SUPABASE_URL), SUPABASE_SERVICE_ROLE_KEY');
     process.exit(1);
   }
 

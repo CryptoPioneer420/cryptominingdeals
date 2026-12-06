@@ -1,4 +1,4 @@
-const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'dyaz0m7r2';
+const CLOUD_NAME = import.meta.env.PUBLIC_CLOUDINARY_CLOUD_NAME || 'dluwgr5op';
 
 const TRANSFORMS: Record<string, string> = {
   thumb: 'c_fill,w_200,h_200/f_webp/q_80',

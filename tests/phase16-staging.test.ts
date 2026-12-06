@@ -94,7 +94,7 @@ describe('Phase 1.6 & 1.7 Data Wiring, F04 457/457 Validation, Sitemaps & Stagin
         requestUrl: 'https://cryptominingdeals.com/miners/bitmain/antminer-s21e-xp-hyd-3u',
         cookieHeader: null,
         cookieValue: null,
-        configuredSecret: 'cmd-local-audit-2026',
+        configuredSecret: 'test-admin-preview-secret',
       });
       expect(publicReq.isAdminPreview).toBe(false);
       expect(publicReq.shouldSetCookie).toBe(false);
@@ -106,24 +106,24 @@ describe('Phase 1.6 & 1.7 Data Wiring, F04 457/457 Validation, Sitemaps & Stagin
           'https://cryptominingdeals.com/miners/bitmain/antminer-s21e-xp-hyd-3u?admin_preview=wrong-secret',
         cookieHeader: null,
         cookieValue: null,
-        configuredSecret: 'cmd-local-audit-2026',
+        configuredSecret: 'test-admin-preview-secret',
       });
       expect(wrongSecretReq.isAdminPreview).toBe(false);
       expect(wrongSecretReq.shouldSetCookie).toBe(false);
     });
 
-    it('activates Admin-Preview on valid ?admin_preview=<SECRET>, sets HttpOnly SameSite=Strict cookie, and keeps X-Robots-Tag: noindex, nofollow', () => {
+    it('activates Admin-Preview on valid ?admin_preview=<SECRET>, sets HttpOnly Secure SameSite=Strict Max-Age cookie, and keeps X-Robots-Tag: noindex, nofollow', () => {
       const validSecretReq = evaluateAdminPreviewRequest({
         requestUrl:
-          'https://cryptominingdeals.com/miners/bitmain/antminer-s21e-xp-hyd-3u?admin_preview=cmd-local-audit-2026',
+          'https://cryptominingdeals.com/miners/bitmain/antminer-s21e-xp-hyd-3u?admin_preview=test-admin-preview-secret',
         cookieHeader: null,
         cookieValue: null,
-        configuredSecret: 'cmd-local-audit-2026',
+        configuredSecret: 'test-admin-preview-secret',
       });
       expect(validSecretReq.isAdminPreview).toBe(true);
       expect(validSecretReq.shouldSetCookie).toBe(true);
       expect(validSecretReq.setCookieHeaderValue).toBe(
-        'cmd_admin_preview=1; Path=/; HttpOnly; SameSite=Strict'
+        'cmd_admin_preview=1; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800'
       );
       expect(validSecretReq.robotsTagHeader).toBe('noindex, nofollow');
 
@@ -132,7 +132,7 @@ describe('Phase 1.6 & 1.7 Data Wiring, F04 457/457 Validation, Sitemaps & Stagin
         requestUrl: 'https://cryptominingdeals.com/de/miners/bitmain/antminer-s21e-xp-hyd-3u',
         cookieHeader: 'theme=dark; cmd_admin_preview=1',
         cookieValue: '1',
-        configuredSecret: 'cmd-local-audit-2026',
+        configuredSecret: 'test-admin-preview-secret',
       });
       expect(cookieReq.isAdminPreview).toBe(true);
       expect(cookieReq.shouldSetCookie).toBe(false);

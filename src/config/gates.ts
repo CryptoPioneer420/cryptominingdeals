@@ -43,28 +43,43 @@ export interface CoinProfitLaneFlags {
   licensePass: boolean;
 }
 
-function readBoolEnv(key: string, hardDefault = false): boolean {
+function readRawEnv(
+  key: string,
+  runtimeEnv?: Record<string, unknown>
+): string | undefined {
   try {
+    const runtimeVal = runtimeEnv?.[key];
+    if (typeof runtimeVal === 'string') return runtimeVal;
     const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
     const raw = metaEnv?.[key] ?? (typeof process !== 'undefined' ? process.env?.[key] : undefined);
-    if (raw === undefined) return hardDefault;
-    return raw === 'true' || raw === '1';
-  } catch {
-    return hardDefault;
+    return typeof raw === 'string' ? raw : undefined;
+  } catch (err) {
+    console.error(`[gates] Failed reading env key "${key}":`, err);
+    return undefined;
   }
 }
 
-function readStringEnv<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
-  try {
-    const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    const raw = metaEnv?.[key] ?? (typeof process !== 'undefined' ? process.env?.[key] : undefined);
-    if (raw && (allowed as readonly string[]).includes(raw)) {
-      return raw as T;
-    }
-    return fallback;
-  } catch {
-    return fallback;
+function readBoolEnv(
+  key: string,
+  hardDefault = false,
+  runtimeEnv?: Record<string, unknown>
+): boolean {
+  const raw = readRawEnv(key, runtimeEnv);
+  if (raw === undefined) return hardDefault;
+  return raw === 'true' || raw === '1';
+}
+
+function readStringEnv<T extends string>(
+  key: string,
+  allowed: readonly T[],
+  fallback: T,
+  runtimeEnv?: Record<string, unknown>
+): T {
+  const raw = readRawEnv(key, runtimeEnv);
+  if (raw && (allowed as readonly string[]).includes(raw)) {
+    return raw as T;
   }
+  return fallback;
 }
 
 /**
@@ -335,21 +350,34 @@ export function getStagingRobotsHeaders(): Record<string, string> {
 // ============================================================================
 
 export const ADMIN_PREVIEW_COOKIE_NAME = 'cmd_admin_preview';
-export const DEFAULT_LOCAL_ADMIN_PREVIEW_SECRET = 'cmd-local-audit-2026';
+export const ADMIN_PREVIEW_COOKIE_MAX_AGE_SEC = 60 * 60 * 8; // 8 hours
 
-export function getAdminPreviewSecret(): string {
-  try {
-    const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    const raw =
-      metaEnv?.ADMIN_PREVIEW_SECRET ??
-      (typeof process !== 'undefined' ? process.env?.ADMIN_PREVIEW_SECRET : undefined);
-    if (raw && raw.trim().length > 0) {
-      return raw.trim();
-    }
-    return DEFAULT_LOCAL_ADMIN_PREVIEW_SECRET;
-  } catch {
-    return DEFAULT_LOCAL_ADMIN_PREVIEW_SECRET;
+export function getAdminPreviewSecret(runtimeEnv?: Record<string, unknown>): string | null {
+  const raw = readRawEnv('ADMIN_PREVIEW_SECRET', runtimeEnv);
+  if (raw && raw.trim().length > 0) {
+    return raw.trim();
   }
+  return null;
+}
+
+/**
+ * Constant-time UTF-8 string comparison without Node-only crypto dependencies.
+ * Prevents timing side-channel leaks when comparing secret tokens.
+ */
+export function timingSafeEqualString(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+
+  for (let i = 0; i < maxLen; i += 1) {
+    const byteA = i < aBytes.length ? aBytes[i] : 0;
+    const byteB = i < bBytes.length ? bBytes[i] : 0;
+    diff |= byteA ^ byteB;
+  }
+
+  return diff === 0;
 }
 
 export interface AdminPreviewEvaluation {
@@ -361,25 +389,42 @@ export interface AdminPreviewEvaluation {
 
 /**
  * Pure evaluator for the Admin-Preview Guard:
- * - Grants `isAdminPreview = true` if `?admin_preview=<ADMIN_PREVIEW_SECRET>` matches OR `cmd_admin_preview=1` cookie is present.
+ * - If ADMIN_PREVIEW_SECRET is missing/empty, Admin-Preview is strictly disabled (fail-closed).
+ * - Grants `isAdminPreview = true` if `?admin_preview=<ADMIN_PREVIEW_SECRET>` matches (constant-time) OR `cmd_admin_preview=1` cookie is present.
  * - Keeps `X-Robots-Tag: noindex, nofollow` 100% active even in Admin-Preview mode!
  */
 export function evaluateAdminPreviewRequest(params: {
   requestUrl: string;
   cookieHeader?: string | null;
   cookieValue?: string | null;
-  configuredSecret?: string;
+  configuredSecret?: string | null;
+  runtimeEnv?: Record<string, unknown>;
 }): AdminPreviewEvaluation {
-  const secret = params.configuredSecret ?? getAdminPreviewSecret();
+  const secret =
+    params.configuredSecret !== undefined
+      ? params.configuredSecret
+      : getAdminPreviewSecret(params.runtimeEnv);
+
+  if (!secret || secret.trim().length === 0) {
+    return {
+      isAdminPreview: false,
+      shouldSetCookie: false,
+      setCookieHeaderValue: null,
+      robotsTagHeader: 'noindex, nofollow',
+    };
+  }
+
+  const normalizedSecret = secret.trim();
   let queryMatch = false;
 
   try {
     const url = new URL(params.requestUrl, 'http://localhost');
     const querySecret = url.searchParams.get('admin_preview');
-    if (querySecret && secret && querySecret === secret) {
+    if (querySecret && timingSafeEqualString(querySecret, normalizedSecret)) {
       queryMatch = true;
     }
-  } catch {
+  } catch (err) {
+    console.error('[gates] Invalid requestUrl in evaluateAdminPreviewRequest:', err);
     queryMatch = false;
   }
 
@@ -394,7 +439,7 @@ export function evaluateAdminPreviewRequest(params: {
   const isAdminPreview = queryMatch || hasCookieValue;
   const shouldSetCookie = queryMatch;
   const setCookieHeaderValue = shouldSetCookie
-    ? `${ADMIN_PREVIEW_COOKIE_NAME}=1; Path=/; HttpOnly; SameSite=Strict`
+    ? `${ADMIN_PREVIEW_COOKIE_NAME}=1; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${ADMIN_PREVIEW_COOKIE_MAX_AGE_SEC}`
     : null;
 
   return {

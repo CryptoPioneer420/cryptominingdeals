@@ -20,7 +20,7 @@ export default defineConfig({
     },
   },
   vite: {
-    envPrefix: ['PUBLIC_', 'VITE_'],
+    envPrefix: ['PUBLIC_'],
     resolve: {
       alias: import.meta.env.PROD
         ? {
