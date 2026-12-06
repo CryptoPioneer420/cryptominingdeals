@@ -16,6 +16,7 @@ import {
   PUBLIC_LIVE_PUBLISH,
   PUBLIC_RENDER_VENDOR_LABELS,
   ORACLE_POLLING_MODE,
+  isProductionRelease,
 } from '@/config/gates';
 import { getLatestOracleSnapshot, getAllCatalogMiners } from '@/lib/catalog';
 import {
@@ -105,9 +106,10 @@ const deUrl = new URL(
 ).toString();
 const resolvedCanonical = canonicalUrl ?? (lang === 'de' ? deUrl : enUrl);
 
-// Fail-closed gate: while PUBLIC_LIVE_PUBLISH is false, force noindex, nofollow
+// Fail-closed gate: while PRODUCTION_RELEASE is false, force noindex, nofollow
+const isProdRelease = isProductionRelease(runtimeEnv);
 const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
-const enforceNoIndex = !PUBLIC_LIVE_PUBLISH || isAdminPreview || noindex;
+const enforceNoIndex = !isProdRelease || isAdminPreview || noindex;
 const langPrefix = lang === 'de' ? '/de' : '';
 
 const isCatalogActive = cleanPath === '/' || cleanPath.startsWith('/miners');
