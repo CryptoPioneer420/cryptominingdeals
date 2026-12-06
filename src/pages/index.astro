@@ -1,0 +1,178 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import MinerList from '@/components/islands/MinerList';
+import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
+import { getAllCatalogMiners } from '@/lib/catalog';
+import { HOSTING_PROVIDERS } from '@/data';
+import type { AppSettings } from '@/types';
+
+const allCatalogMiners = getAllCatalogMiners();
+const featuredHosts = HOSTING_PROVIDERS.slice(0, 3);
+
+const defaultSettings: AppSettings = {
+  electricityCost: 0.045,
+  currency: 'USD',
+  language: 'en',
+  theme: 'light',
+  poolFee: 1.5,
+};
+
+const fixtureFetchedAt = '2026-11-05T19:15:30Z';
+---
+
+<BaseLayout
+  title="CryptoMiningDeals — Nordic Clean Infrastructure & ASIC Fleet Registry"
+  description="Compare 457 ASIC miners, thermodynamic efficiency, global colocation facilities (from $0.048/kWh, MOQ from 1 unit), and vendor scam-protection audits."
+  lang="en"
+>
+  <div class="space-y-10">
+    <!-- Variant 3 Editorial Hero: Polestar / Ørsted Architectural Simplicity -->
+    <section class="border nordic-border bg-white dark:bg-[#131C26] rounded-2xl p-6 sm:p-8 shadow-xs">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-2 text-xs font-mono tracking-wider uppercase text-[#0F4C81] dark:text-[#38BDF8] font-bold mb-2">
+            <span class="w-2 h-2 rounded-full bg-[#0F4C81] dark:bg-[#38BDF8]"></span>
+            <span>Nordic Clean Infrastructure & Thermodynamic Registry</span>
+          </div>
+          <h1 class="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] leading-[1.15]">
+            Renewable Compute & Industrial ASIC Fleet Registry
+          </h1>
+          <p class="text-sm sm:text-base text-[#64748B] dark:text-[#94A3B8] mt-3 max-w-2xl leading-relaxed">
+            Engineered for hydro-powered datacenters and institutional mining operators. Strict F04 thermodynamic verification, CapEx ROI optimization, and documented colocation agreements.
+          </p>
+        </div>
+
+        <!-- Quick Metrics Strip (Variant 3 Stitch Design) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-[#F6F8F7] dark:bg-[#0B1118] border nordic-border p-4 rounded-xl text-xs font-mono flex-shrink-0">
+          <div>
+            <div class="text-[#64748B] dark:text-[#94A3B8] text-[10px] uppercase">MONITORED HARDWARE</div>
+            <div class="text-base font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums mt-0.5">457 Models</div>
+            <div class="text-[10px] text-slate-400">Hydro / Air / Immersion</div>
+          </div>
+          <div>
+            <div class="text-[#64748B] dark:text-[#94A3B8] text-[10px] uppercase">COLOCATION TARIFFS</div>
+            <div class="text-base font-bold text-[#0F4C81] dark:text-[#38BDF8] tabular-nums mt-0.5">From $0.048</div>
+            <div class="text-[10px] text-[#107E54] dark:text-emerald-400">MOQ from 1 Unit</div>
+          </div>
+          <div>
+            <div class="text-[#64748B] dark:text-[#94A3B8] text-[10px] uppercase">HEAT RECOVERY</div>
+            <div class="text-base font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums mt-0.5">70°C Out</div>
+            <div class="text-[10px] text-slate-400">F04 Hydro Standard</div>
+          </div>
+          <div>
+            <div class="text-[#64748B] dark:text-[#94A3B8] text-[10px] uppercase">VENDOR R2 AUDIT</div>
+            <div class="text-base font-bold text-[#107E54] dark:text-emerald-400 tabular-nums mt-0.5">32 Audited</div>
+            <div class="text-[10px] text-slate-400">Scam-Protection Desk</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 457 Miner Catalog (Variant 3 Clean Nordic Table) -->
+    <MinerList client:load settings={defaultSettings} catalogMiners={allCatalogMiners} />
+
+    <!-- Bottom Executive Modules: Colocation Hosting + Scam-Protection Desk -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Verified Colocation Overview (8 cols) -->
+      <div class="lg:col-span-8 bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 flex flex-col justify-between space-y-5 shadow-xs">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1">
+            <span class="text-xs font-mono uppercase tracking-wider text-[#0F4C81] dark:text-[#38BDF8] font-bold">
+              Verified Colocation & Hydro Facilities
+            </span>
+            <h2 class="font-display text-xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+              Global Mining Facilities — From $0.048/kWh (MOQ 1 Unit)
+            </h2>
+            <p class="text-xs text-[#64748B] dark:text-[#94A3B8] max-w-2xl">
+              Compare documented hosting facilities supporting Air, Hydro 3U, and Immersion ASICs with transparent minimum order quantities (MOQ) and hardware compatibility lists.
+            </p>
+          </div>
+          <a
+            href="/hosting"
+            class="px-4 py-2 rounded-lg bg-[#0F4C81] hover:bg-[#0B3B66] text-white text-xs font-mono font-bold transition-colors whitespace-nowrap"
+          >
+            Compare All {HOSTING_PROVIDERS.length} Hosts →
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {
+            featuredHosts.map((host) => (
+              <a
+                href="/hosting"
+                class="bg-[#F6F8F7] dark:bg-[#0B1118] border nordic-border hover:border-[#0F4C81] dark:hover:border-[#38BDF8] rounded-xl p-4 transition-colors flex flex-col justify-between space-y-2"
+              >
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-sm text-[#0F172A] dark:text-[#F1F5F9] truncate">{host.name}</span>
+                    <span class="font-mono tabular-nums text-xs font-bold text-[#107E54] dark:text-emerald-400">
+                      ${host.pricePerKwh.toFixed(3)}/kWh
+                    </span>
+                  </div>
+                  <p class="text-[11px] font-mono text-[#64748B] dark:text-[#94A3B8] truncate mt-0.5">{host.location}</p>
+                </div>
+
+                <div class="pt-2 border-t nordic-border space-y-1 text-[11px] font-mono">
+                  <div class="flex justify-between">
+                    <span class="text-[#64748B] dark:text-[#94A3B8]">Min. Units (MOQ):</span>
+                    <strong class="tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">From {host.minUnits} unit(s)</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-[#64748B] dark:text-[#94A3B8]">Cooling:</span>
+                    <strong class="text-[#0F4C81] dark:text-[#38BDF8]">{(host.acceptedCooling ?? ['Air']).join(' · ')}</strong>
+                  </div>
+                </div>
+              </a>
+            ))
+          }
+        </div>
+      </div>
+
+      <!-- Scam Audit Desk Quick-Card (4 cols) -->
+      <div class="lg:col-span-4 bg-white dark:bg-[#131C26] border nordic-border rounded-2xl p-6 flex flex-col justify-between space-y-4 shadow-xs">
+        <div class="space-y-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-mono font-semibold">
+            Scam Audit Desk & Blacklist
+          </span>
+          <h2 class="font-display text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+            Verify Domains Before Sending Prepayments
+          </h2>
+          <p class="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
+            Use our instant domain scanner and read documented incident reports on cloned manufacturer domains, fake DDP customs traps, and refurbished hardware fraud.
+          </p>
+        </div>
+
+        <ul class="space-y-1.5 text-xs font-mono bg-[#F6F8F7] dark:bg-[#0B1118] border nordic-border rounded-xl p-3">
+          <li class="flex items-center justify-between">
+            <span class="text-[#64748B] dark:text-[#94A3B8]">Cloned Manufacturer Domains</span>
+            <span class="text-rose-600 dark:text-rose-400 font-semibold">Instant Scanner</span>
+          </li>
+          <li class="flex items-center justify-between">
+            <span class="text-[#64748B] dark:text-[#94A3B8]">R2 Audited Vendors</span>
+            <span class="text-[#107E54] dark:text-emerald-400 font-semibold">32 Checked</span>
+          </li>
+        </ul>
+
+        <a
+          href="/scam-protection"
+          class="block w-full text-center py-2.5 px-4 rounded-xl bg-[#0F172A] dark:bg-[#0F4C81] hover:opacity-90 text-white text-xs font-mono font-bold transition-opacity"
+        >
+          Open Scam Audit Desk & Scanner →
+        </a>
+      </div>
+    </div>
+
+    <ProvenanceFooter
+      client:load
+      lang="en"
+      source="mempool.space + litecoinspace + BlockCypher + CoinGecko/Kraken USD"
+      fetchedAtIso={fixtureFetchedAt}
+      sourceUpdatedAtIso={fixtureFetchedAt}
+      blockHeight={922371}
+      snapshotId="p15-fixture-922371"
+      initialStatus="fresh"
+      freshTtlSec={180}
+      staleMaxSec={600}
+    />
+  </div>
+</BaseLayout>

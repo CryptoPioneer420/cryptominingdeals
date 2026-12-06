@@ -1,0 +1,45 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import InvestmentOptimizer from '@/components/islands/InvestmentOptimizer';
+import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
+import { getCatalogMiners } from '@/lib/catalog';
+
+const catalogMiners = getCatalogMiners();
+const fixtureFetchedAt = '2026-11-05T19:15:30Z';
+---
+
+<BaseLayout
+  title="ASIC Investment- & ROI-Kalkulator — System-Empfehlung & Profit-Alarm"
+  description="Berechne den besten ROI für dein Kapitalbudget und deinen Stromtarif mit automatischer System-Empfehlung (Bitcoin vs. Litecoin/Dogecoin) und E-Mail-Profit-Alarm."
+  lang="de"
+  alternatePathEn="/investment-calculator"
+  alternatePathDe="/de/investment-calculator"
+>
+  <div class="space-y-8">
+    <nav aria-label="Breadcrumb" class="text-xs font-mono text-slate-400 flex items-center gap-2">
+      <a href="/de" class="hover:text-emerald-400 transition-colors">Katalog</a>
+      <span class="text-slate-600">/</span>
+      <span class="text-slate-100 font-semibold">Investment- & ROI-Kalkulator</span>
+    </nav>
+
+    <InvestmentOptimizer
+      client:load
+      lang="de"
+      catalogMiners={catalogMiners}
+      initialElectricityCost={0.08}
+      initialCurrency="EUR"
+    />
+
+    <ProvenanceFooter
+      client:load
+      lang="de"
+      source="F03-Orakel-Snapshot + F04-Katalogdaten"
+      fetchedAtIso={fixtureFetchedAt}
+      sourceUpdatedAtIso={fixtureFetchedAt}
+      snapshotId="investment-optimizer-v2-de"
+      initialStatus="fresh"
+      freshTtlSec={360}
+      staleMaxSec={900}
+    />
+  </div>
+</BaseLayout>

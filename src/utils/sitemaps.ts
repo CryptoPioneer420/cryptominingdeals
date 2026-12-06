@@ -1,0 +1,155 @@
+import { getAllCatalogMiners, getSoloMiningDevices } from '@/lib/catalog';
+
+const DEFAULT_ORIGIN = 'https://cryptominingdeals.com';
+
+function normalizeOrigin(siteOrigin?: string): string {
+  const raw = (siteOrigin || DEFAULT_ORIGIN).trim();
+  return raw.endsWith('/') ? raw.slice(0, -1) : raw;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function generateRobotsTxt(
+  isLivePublish: boolean,
+  siteOrigin = DEFAULT_ORIGIN
+): string {
+  if (!isLivePublish) {
+    return ['User-agent: *', 'Disallow: /', ''].join('\n');
+  }
+
+  const origin = normalizeOrigin(siteOrigin);
+  return [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /*?sort=',
+    'Disallow: /*?admin_preview=',
+    '',
+    `Sitemap: ${origin}/sitemap-index.xml`,
+    '',
+  ].join('\n');
+}
+
+export function generateSitemapIndexXml(siteOrigin = DEFAULT_ORIGIN): string {
+  const origin = normalizeOrigin(siteOrigin);
+  const sitemaps = [
+    `${origin}/sitemap-hubs.xml`,
+    `${origin}/sitemap-models.xml`,
+    `${origin}/sitemap-solo.xml`,
+  ];
+
+  const entries = sitemaps
+    .map(
+      (loc) =>
+        `  <sitemap>\n    <loc>${escapeXml(loc)}</loc>\n  </sitemap>`
+    )
+    .join('\n');
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    entries,
+    '</sitemapindex>',
+    '',
+  ].join('\n');
+}
+
+function renderBilingualUrlPair(
+  origin: string,
+  enPath: string,
+  priority = '0.8',
+  changefreq = 'daily'
+): string {
+  const cleanEnPath = enPath.startsWith('/') ? enPath : `/${enPath}`;
+  const dePath = cleanEnPath === '/' ? '/de' : `/de${cleanEnPath}`;
+  const enUrl = `${origin}${cleanEnPath}`;
+  const deUrl = `${origin}${dePath}`;
+
+  const renderNode = (locUrl: string) =>
+    [
+      '  <url>',
+      `    <loc>${escapeXml(locUrl)}</loc>`,
+      `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(enUrl)}" />`,
+      `    <xhtml:link rel="alternate" hreflang="de" href="${escapeXml(deUrl)}" />`,
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(enUrl)}" />`,
+      `    <changefreq>${changefreq}</changefreq>`,
+      `    <priority>${priority}</priority>`,
+      '  </url>',
+    ].join('\n');
+
+  return `${renderNode(enUrl)}\n${renderNode(deUrl)}`;
+}
+
+export function generateSitemapHubsXml(siteOrigin = DEFAULT_ORIGIN): string {
+  const origin = normalizeOrigin(siteOrigin);
+  const miners = getAllCatalogMiners();
+
+  const brandSlugs = Array.from(
+    new Set(
+      miners
+        .map((m) => m.brand_slug?.trim().toLowerCase())
+        .filter((b): b is string => Boolean(b))
+    )
+  ).sort();
+
+  const blocks: string[] = [
+    renderBilingualUrlPair(origin, '/', '1.0', 'hourly'),
+    renderBilingualUrlPair(origin, '/hosting', '0.9', 'daily'),
+    renderBilingualUrlPair(origin, '/scam-protection', '0.9', 'daily'),
+    renderBilingualUrlPair(origin, '/solo-mining', '0.9', 'daily'),
+  ];
+
+  for (const brand of brandSlugs) {
+    blocks.push(renderBilingualUrlPair(origin, `/miners/${brand}`, '0.8', 'daily'));
+  }
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    blocks.join('\n'),
+    '</urlset>',
+    '',
+  ].join('\n');
+}
+
+export function generateSitemapModelsXml(siteOrigin = DEFAULT_ORIGIN): string {
+  const origin = normalizeOrigin(siteOrigin);
+  const miners = getAllCatalogMiners();
+
+  const blocks = miners.map((miner) => {
+    const brand = (miner.brand_slug || 'unknown').toLowerCase();
+    const slug = (miner.model_slug || miner.id).toLowerCase();
+    return renderBilingualUrlPair(origin, `/miners/${brand}/${slug}`, '0.8', 'daily');
+  });
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    blocks.join('\n'),
+    '</urlset>',
+    '',
+  ].join('\n');
+}
+
+export function generateSitemapSoloXml(siteOrigin = DEFAULT_ORIGIN): string {
+  const origin = normalizeOrigin(siteOrigin);
+  const soloDevices = getSoloMiningDevices();
+
+  const blocks = soloDevices.map((device) =>
+    renderBilingualUrlPair(origin, `/solo-mining/${device.slug}`, '0.8', 'daily')
+  );
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    blocks.join('\n'),
+    '</urlset>',
+    '',
+  ].join('\n');
+}

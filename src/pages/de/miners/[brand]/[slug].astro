@@ -1,0 +1,567 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Calculator from '@/components/islands/Calculator';
+import PriceComparison from '@/components/islands/PriceComparison';
+import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
+import ProductTurntableShowcase from '@/components/islands/ProductTurntableShowcase';
+import ProfitAlertModal from '@/components/islands/ProfitAlertModal';
+import { HOSTING_PROVIDERS } from '@/data/hosting-providers';
+import {
+  getMinerByBrandAndSlug,
+  getOffersForMiner,
+  evaluateMinerSnapshotProfitability,
+} from '@/lib/catalog';
+import { buildConditionalProductJsonLd } from '@/utils/schemaOrg';
+import {
+  isAlgorithmProfitLaneEnabled,
+  ALTCOIN_PROFIT_DISABLED_NOTICE,
+} from '@/config/gates';
+import { ROI_STATIONARY_LABEL } from '@/utils/calculations';
+import type { AppSettings } from '@/types';
+
+const { brand = 'bitmain', slug = '' } = Astro.params;
+const miner = getMinerByBrandAndSlug(brand, slug);
+
+if (!miner) {
+  return Astro.redirect('/de/miners/bitmain');
+}
+
+const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
+const offers = getOffersForMiner(miner);
+const siteOrigin = Astro.site?.origin ?? 'https://cryptominingdeals.com';
+const canonicalUrl = `${siteOrigin}/de/miners/${brand}/${slug}`;
+
+const productJsonLd = buildConditionalProductJsonLd({
+  name: miner.name,
+  brand: miner.manufacturer,
+  description: miner.description,
+  imageUrl: miner.imageUrl,
+  sku: miner.id,
+  url: canonicalUrl,
+  offers,
+});
+
+const profitLaneEnabled = isAlgorithmProfitLaneEnabled(miner.algorithm);
+const defaultSettingsDe: AppSettings = {
+  electricityCost: 0.1,
+  currency: 'EUR',
+  language: 'de',
+  theme: 'dark',
+  poolFee: 1.5,
+};
+
+const { profitability, provenance } = evaluateMinerSnapshotProfitability(
+  miner,
+  defaultSettingsDe.electricityCost,
+  (defaultSettingsDe.poolFee ?? 1.5) / 100
+);
+
+const formatFlowRate = (flow?: number | [number, number]) => {
+  if (typeof flow === 'number') return `${flow} L/min`;
+  if (Array.isArray(flow) && flow.length === 2) return `${flow[0]}–${flow[1]} L/min`;
+  return 'Nicht spezifiziert';
+};
+
+const formatInletTemp = (range?: [number, number]) => {
+  if (Array.isArray(range) && range.length === 2) return `${range[0]}–${range[1]} °C`;
+  return miner.temperature ?? 'Nicht spezifiziert';
+};
+---
+
+<BaseLayout
+  title={`${miner.name} — Technisches Datenblatt, Rentabilität & Händler-Angebote`}
+  description={`${miner.name} (${miner.hashrate} ${miner.hashrateUnit}, ${miner.power}W, ${miner.algorithm}) technisches Datenblatt, ROI-Rechner und Gesamtkosten-Vergleich.`}
+  lang="de"
+  canonicalUrl={canonicalUrl}
+  alternatePathEn={`/miners/${brand}/${slug}`}
+  alternatePathDe={`/de/miners/${brand}/${slug}`}
+  jsonLd={productJsonLd}
+>
+  <article class="space-y-8">
+    <!-- Top Breadcrumb & Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+      <nav aria-label="Breadcrumb" class="text-xs font-mono text-slate-400 flex items-center gap-2">
+        <a href="/de" class="hover:text-emerald-400 transition-colors">Katalog</a>
+        <span class="text-slate-600">/</span>
+        <a href={`/de/miners/${brand}`} class="hover:text-emerald-400 transition-colors">
+          {miner.manufacturer}
+        </a>
+        <span class="text-slate-600">/</span>
+        <span class="text-slate-200 font-semibold">{miner.name}</span>
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+        <a
+          href={`/de/investment-calculator?miner=${encodeURIComponent(miner.id)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors shadow-sm"
+        >
+          ROI & Investment kalkulieren ↗
+        </a>
+        <ProfitAlertModal
+          client:load
+          lang="de"
+          initialMiner={{
+            id: miner.id,
+            name: miner.name,
+            algorithm: miner.algorithm,
+            defaultDailyNetUsd: profitability.currentNetProfit ?? 8,
+          }}
+        />
+        <span class="px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+          F04-Spezifikation geprüft
+        </span>
+        {
+          miner.firmwareLink && (
+            <a
+              href={miner.firmwareLink}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white transition-colors"
+            >
+              Hersteller-Support ↗
+            </a>
+          )
+        }
+      </div>
+    </div>
+
+    <!-- Executive Hardware Hero (2-Spalten-Produktkopf) -->
+    <section class="bg-[#111827] rounded-2xl border border-slate-800/90 p-6 lg:p-8 shadow-sm">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- Links: Produktbild im Studio-Rahmen (Interaktiver 360° Turntable) -->
+        <div class="lg:col-span-4 flex flex-col">
+          <ProductTurntableShowcase
+            client:load
+            imageUrl={miner.imageUrl}
+            minerName={miner.name}
+            cooling={miner.cooling}
+            rackFormat={miner.rackFormat}
+            releaseDate={miner.releaseDate}
+            lang="de"
+          />
+        </div>
+
+        <!-- Rechts: Titel, Zusammenfassung & 4-KPI-Leiste -->
+        <div class="lg:col-span-8 space-y-5">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-2.5">
+              <span class="px-2.5 py-0.5 rounded text-xs font-mono font-semibold uppercase bg-slate-800 text-slate-200 border border-slate-700">
+                {miner.manufacturer}
+              </span>
+              <span class="px-2.5 py-0.5 rounded text-xs font-mono font-semibold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                {miner.algorithm}
+              </span>
+              {
+                miner.minableCoins.slice(0, 5).map((coin) => (
+                  <span class="px-2 py-0.5 rounded text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    {coin}
+                  </span>
+                ))
+              }
+            </div>
+
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-100 tracking-tight">
+              {miner.name}
+            </h1>
+
+            {
+              miner.alsoKnownAs && (
+                <p class="text-xs font-mono text-slate-400 mt-1">
+                  Modellkennung / SKU: <span class="text-slate-300">{miner.alsoKnownAs}</span>
+                </p>
+              )
+            }
+          </div>
+
+          <p class="text-sm text-slate-300 leading-relaxed">
+            {
+              miner.description ??
+                `${miner.name} ist ein industrieller ${miner.algorithm} ASIC-Miner von ${miner.manufacturer} mit einer Nenn-Hashrate von ${miner.hashrate} ${miner.hashrateUnit} bei ${miner.power} W Leistungsaufnahme.`
+            }
+          </p>
+
+          <!-- Primäre 4-KPI-Leiste -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            <div class="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3.5">
+              <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">
+                Nenn-Hashrate
+              </span>
+              <span class="text-lg font-mono tabular-nums font-bold text-slate-100 mt-1 block">
+                {miner.hashrate} <span class="text-xs font-normal text-slate-400">{miner.hashrateUnit}</span>
+              </span>
+            </div>
+
+            <div class="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3.5">
+              <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">
+                Leistung
+              </span>
+              <span class="text-lg font-mono tabular-nums font-bold text-slate-100 mt-1 block">
+                {miner.power.toLocaleString('de-DE')} <span class="text-xs font-normal text-slate-400">W</span>
+              </span>
+            </div>
+
+            <div class="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3.5">
+              <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">
+                Effizienz
+              </span>
+              <span class="text-lg font-mono tabular-nums font-bold text-emerald-400 mt-1 block">
+                {miner.efficiencyLabel}
+              </span>
+            </div>
+
+            <div class="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3.5">
+              <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">
+                Netto / Tag
+              </span>
+              {
+                profitLaneEnabled && profitability.calculable ? (
+                  <span
+                    class={`text-lg font-mono tabular-nums font-bold mt-1 block ${
+                      (profitability.currentNetProfit ?? 0) >= 0
+                        ? 'text-emerald-400'
+                        : 'text-rose-400'
+                    }`}
+                  >
+                    {(profitability.currentNetProfit ?? 0) >= 0 ? '+' : ''}$
+                    {profitability.currentNetProfit?.toFixed(2)}
+                  </span>
+                ) : (
+                  <span class="text-sm font-mono font-semibold text-amber-300 mt-1.5 block">
+                    Nur Hardware-Daten
+                  </span>
+                )
+              }
+            </div>
+          </div>
+
+          <!-- Sekundäre Kurz-Spezifikationsleiste -->
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 border-t border-slate-800/80 text-xs font-mono text-slate-400">
+            <div>
+              Spannung: <strong class="text-slate-200">{miner.voltage ?? 'Standard AC'}</strong>
+            </div>
+            <div>
+              Lautstärke: <strong class="text-slate-200">{miner.noise > 0 ? `${miner.noise} dB` : '—'}</strong>
+            </div>
+            <div>
+              Abmessungen: <strong class="text-slate-200">{miner.dimensions ?? '—'}</strong>
+            </div>
+            <div>
+              Netzwerk: <strong class="text-slate-200">{miner.interface ?? 'Ethernet'}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Haupt-Workspace (Links: Rechner & Technisches Datenblatt | Rechts: Händler-Angebote & Orakel-Telemetrie) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <!-- Linke Spalte (7 Spalten): Interaktiver Rechner & Vollständiges Technisches Datenblatt -->
+      <div class="lg:col-span-7 space-y-8">
+        <!-- 1. Interaktiver Rentabilitäts- & ROI-Rechner -->
+        <Calculator client:load settings={defaultSettingsDe} initialMiner={miner} />
+
+        <!-- 2. Vollständiges Technisches Datenblatt -->
+        <section class="bg-[#111827] rounded-2xl border border-slate-800/90 overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-800 bg-[#0B0F17]/60 flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-100">
+              Vollständiges Technisches Datenblatt
+            </h2>
+            <span class="text-xs font-mono text-slate-400">SKU: {miner.id}</span>
+          </div>
+
+          <div class="divide-y divide-slate-800/70 text-sm">
+            <!-- Gruppe A: Leistung & Mining-Architektur -->
+            <div class="px-6 py-3 bg-slate-900/50 text-xs font-mono uppercase tracking-wider text-emerald-400 font-semibold">
+              1. Leistung & Mining-Architektur
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/70">
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Hersteller</span>
+                <span class="font-mono font-medium text-slate-100">{miner.manufacturer}</span>
+              </div>
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Algorithmus</span>
+                <span class="font-mono font-medium text-slate-100">{miner.algorithm}</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/70">
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Nenn-Hashrate</span>
+                <span class="font-mono tabular-nums font-semibold text-slate-100">
+                  {miner.hashrate} {miner.hashrateUnit}
+                </span>
+              </div>
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Leistungsaufnahme</span>
+                <span class="font-mono tabular-nums font-semibold text-slate-100">
+                  {miner.power.toLocaleString('de-DE')} W
+                </span>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/70">
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Energieeffizienz</span>
+                <span class="font-mono tabular-nums font-semibold text-emerald-400">
+                  {miner.efficiencyLabel}
+                </span>
+              </div>
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Erscheinungsdatum</span>
+                <span class="font-mono tabular-nums text-slate-200">{miner.releaseDate}</span>
+              </div>
+            </div>
+            <div class="px-6 py-3 flex flex-wrap justify-between gap-2">
+              <span class="text-slate-400">Kompatible Coins</span>
+              <span class="font-mono text-amber-300">{miner.minableCoins.join(', ')}</span>
+            </div>
+
+            <!-- Gruppe B: Gehäuse, Akustik & Umgebungsbedingungen -->
+            <div class="px-6 py-3 bg-slate-900/50 text-xs font-mono uppercase tracking-wider text-emerald-400 font-semibold">
+              2. Gehäuse, Akustik & Umgebungsbedingungen
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/70">
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Abmessungen (L × B × H)</span>
+                <span class="font-mono tabular-nums text-slate-200">{miner.dimensions ?? '—'}</span>
+              </div>
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Nettogewicht</span>
+                <span class="font-mono tabular-nums text-slate-200">{miner.weight ?? '—'}</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/70">
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Schalldruckpegel</span>
+                <span class="font-mono tabular-nums text-slate-200">
+                  {miner.noise > 0 ? `${miner.noise} dB` : '—'}
+                </span>
+              </div>
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Rack / Bauform</span>
+                <span class="font-mono text-slate-200">{miner.rackFormat ?? 'Standalone'}</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/70">
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Betriebstemperatur</span>
+                <span class="font-mono tabular-nums text-slate-200">{miner.temperature ?? '—'}</span>
+              </div>
+              <div class="px-6 py-3 flex justify-between">
+                <span class="text-slate-400">Luftfeuchtigkeit</span>
+                <span class="font-mono tabular-nums text-slate-200">{miner.humidityRange ?? '—'}</span>
+              </div>
+            </div>
+            {
+              miner.additionalInfo && (
+                <div class="px-6 py-3 flex flex-wrap justify-between gap-2">
+                  <span class="text-slate-400">Kühlmedium / Betriebshinweis</span>
+                  <span class="font-mono text-slate-200">{miner.additionalInfo}</span>
+                </div>
+              )
+            }
+
+            <!-- Gruppe C: F04-Kühlungs- & Infrastruktur-Vertrag -->
+            {
+              miner.cooling_infra_spec && (
+                <div data-testid="f04-infra-box" class="divide-y divide-slate-800/70">
+                  <div class="px-6 py-3 bg-sky-950/30 text-xs font-mono uppercase tracking-wider text-sky-300 font-semibold flex items-center justify-between">
+                    <span>
+                      3. F04-Kühlungs- & Anlagen-Infrastruktur ({miner.cooling_infra_spec.cooling_type})
+                    </span>
+                    <span class="text-[11px] text-sky-400">Vertrag Modus R/O/N</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/70">
+                    <div class="px-6 py-3 flex justify-between">
+                      <span class="text-slate-400">Einlasstemperatur</span>
+                      <span class="font-mono tabular-nums text-slate-100">
+                        {formatInletTemp(miner.cooling_infra_spec.inlet_temp_range_c)}
+                      </span>
+                    </div>
+                    <div class="px-6 py-3 flex justify-between">
+                      <span class="text-slate-400">Durchflussrate</span>
+                      <span class="font-mono tabular-nums text-slate-100">
+                        {formatFlowRate(miner.cooling_infra_spec.flow_rate_l_min)}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/70">
+                    <div class="px-6 py-3 flex justify-between">
+                      <span class="text-slate-400">Spannung / Phasen</span>
+                      <span class="font-mono tabular-nums text-slate-100">
+                        {miner.cooling_infra_spec.voltage ?? miner.voltage ?? '—'} (
+                        {miner.cooling_infra_spec.phase ?? 3}-phasig)
+                      </span>
+                    </div>
+                    <div class="px-6 py-3 flex justify-between">
+                      <span class="text-slate-400">Dry Cooler / CDU erforderlich</span>
+                      <span class="font-mono text-slate-100">
+                        {miner.cooling_infra_spec.dry_cooler_or_cdu_required ? 'Pflicht' : 'Nein'}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-800/70">
+                    <div class="px-6 py-3 flex justify-between">
+                      <span class="text-slate-400">PUE-Aufschlag</span>
+                      <span class="font-mono tabular-nums text-sky-300 font-semibold">
+                        {miner.cooling_infra_spec.pue_overhead_factor !== undefined
+                          ? `+${(miner.cooling_infra_spec.pue_overhead_factor * 100).toFixed(1)}%`
+                          : 'Nicht spezifiziert'}
+                      </span>
+                    </div>
+                    <div class="px-6 py-3 flex justify-between">
+                      <span class="text-slate-400">Thermisches Abwärmepotenzial</span>
+                      <span class="font-mono tabular-nums text-emerald-400 font-semibold">
+                        {miner.cooling_infra_spec.heat_reuse_potential_kw ?? '—'} kW
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )
+            }
+          </div>
+        </section>
+
+        <!-- 3. Kompatible Colocation- & Hosting-Standorte -->
+        <section class="bg-[#111827] rounded-2xl border border-slate-800/90 p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-100">
+                Kompatible Colocation- & Hosting-Standorte ({miner.cooling})
+              </h2>
+              <p class="text-xs font-mono text-slate-400">
+                Industrielle Rechenzentren mit passender {miner.cooling}-Kühlinfrastruktur
+              </p>
+            </div>
+            <a
+              href="/de/hosting"
+              class="text-xs font-mono text-sky-400 hover:text-sky-300 font-semibold"
+            >
+              Alle Hosting-Anbieter →
+            </a>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {
+              HOSTING_PROVIDERS.filter(
+                (h) => !h.acceptedCooling || h.acceptedCooling.includes(miner.cooling)
+              )
+                .slice(0, 3)
+                .map((host) => (
+                  <div class="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3.5 space-y-1.5 text-xs font-mono">
+                    <div class="flex items-center justify-between">
+                      <span class="font-bold text-slate-100">{host.name}</span>
+                      <span class="text-emerald-400 font-bold">
+                        ${host.pricePerKwh.toFixed(3)}/kWh
+                      </span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 truncate">{host.location}</div>
+                    <div class="flex items-center justify-between pt-1 text-[11px] text-slate-300 border-t border-slate-800/80">
+                      <span>Mindestmenge: ab {host.minUnits} Stk.</span>
+                      <span>SLA: {host.uptimeSlaPct ?? 98}%</span>
+                    </div>
+                  </div>
+                ))
+            }
+          </div>
+        </section>
+      </div>
+
+      <!-- Rechte Spalte (5 Spalten, sticky): Händler-Angebote, Orakel-Telemetrie & Provenienz -->
+      <aside class="lg:col-span-5 space-y-6 lg:sticky lg:top-20">
+        <!-- 1. Händler-Angebots- & Gesamtkostenvergleich -->
+        <PriceComparison
+          client:load
+          minerId={miner.id}
+          lang="de"
+          offers={offers}
+          forceShowFixtureBadges={isAdminPreview}
+        />
+
+        <!-- 2. F03 Orakel-Telemetrie & Ertrags-Übersicht -->
+        {
+          !profitLaneEnabled ? (
+            <div
+              role="status"
+              data-testid="altcoin-profit-disabled-notice"
+              class="rounded-xl border border-amber-500/40 bg-amber-950/30 p-5 text-sm text-amber-200 space-y-2"
+            >
+              <div class="text-xs font-mono uppercase tracking-wider text-amber-400 font-bold">
+                Altcoin-Ertragsspur-Sperre
+              </div>
+              <p>{ALTCOIN_PROFIT_DISABLED_NOTICE.de}</p>
+            </div>
+          ) : (
+            profitability.calculable && (
+              <div
+                data-testid="f03-snapshot-yield-box"
+                class="rounded-xl border border-slate-800/90 bg-[#111827] p-5 text-xs font-mono tabular-nums space-y-4"
+              >
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                  <span class="font-bold text-slate-100 uppercase tracking-wider">
+                    F03 Orakel-Telemetrie ({profitability.calculationMode})
+                  </span>
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    {provenance.initialStatus}
+                  </span>
+                </div>
+
+                <div class="space-y-2.5">
+                  <div class="flex justify-between">
+                    <span class="text-slate-400">Coins / Tag</span>
+                    <strong class="text-slate-100">
+                      {Object.entries(profitability.coinsPerDay)
+                        .map(([sym, amt]) => `${amt.toFixed(6)} ${sym}`)
+                        .join(' + ')}
+                    </strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-400">Brutto-Umsatz / Tag</span>
+                    <strong class="text-slate-100">${profitability.grossUsdPerDay?.toFixed(2)}</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-400">Netto-Ertrag / Tag (@ $0.10/kWh)</span>
+                    <strong
+                      class={
+                        (profitability.currentNetProfit ?? 0) >= 0
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
+                      }
+                    >
+                      ${profitability.currentNetProfit?.toFixed(2)}
+                    </strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-400">Break-Even-Strompreis</span>
+                    <strong class="text-amber-300">
+                      ${profitability.breakEvenElectricity?.toFixed(4)} / kWh
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            )
+          )
+        }
+
+        <!-- 3. Daten-Provenienz & Audit-Footer -->
+        <ProvenanceFooter
+          client:load
+          lang="de"
+          source={provenance.source}
+          fetchedAtIso={provenance.fetchedAtIso}
+          sourceUpdatedAtIso={provenance.sourceUpdatedAtIso}
+          blockHeight={provenance.blockHeight}
+          blockHash={provenance.blockHash}
+          snapshotId={provenance.snapshotId}
+          initialStatus={provenance.initialStatus}
+          freshTtlSec={180}
+          staleMaxSec={600}
+        />
+
+        <p class="text-[11px] font-mono text-slate-500 px-1">
+          {ROI_STATIONARY_LABEL.de}
+        </p>
+      </aside>
+    </div>
+  </article>
+</BaseLayout>

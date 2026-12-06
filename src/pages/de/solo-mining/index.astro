@@ -1,0 +1,104 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
+import { getSoloMiningDevices } from '@/lib/catalog';
+import { BTC_SOLO_REFERENCE_DIFFICULTY } from '@/utils/calculations';
+
+const devices = getSoloMiningDevices();
+const fixtureFetchedAt = '2026-11-05T19:15:30Z';
+---
+
+<BaseLayout
+  title="BTC Solo-Mining Lotterie-Rechner (Poisson -Math.expm1) — Bitaxe & NerdQAxe++"
+  description="Numerisch stabile Poisson-Wahrscheinlichkeitsberechnung (-Math.expm1) für Bitcoin-Solo-Miner wie Bitaxe Gamma 601 und NerdQAxe++ BM1370."
+  lang="de"
+  alternatePathEn="/solo-mining"
+  alternatePathDe="/de/solo-mining"
+>
+  <section class="space-y-6">
+    <div class="bg-[#111827] rounded-xl border border-slate-800/80 p-6">
+      <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">
+        P1-MATH-02 · Poisson-Präzisionskern (-Math.expm1)
+      </span>
+      <h1 class="text-2xl font-bold text-slate-100 mt-1">
+        Bitcoin Solo-Mining Block-Wahrscheinlichkeiten
+      </h1>
+      <p class="text-sm text-slate-400 mt-1">
+        Berechnet gegen die Referenz-Difficulty D ={' '}
+        <code class="font-mono tabular-nums text-slate-200">{BTC_SOLO_REFERENCE_DIFFICULTY.toLocaleString('de-DE')}</code>{' '}
+        mittels numerisch stabilem <code class="font-mono text-emerald-400">-Math.expm1(-λ)</code> für kleinste
+        Hashrate-Anteile.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {
+        devices.map((device) => (
+          <a
+            href={`/de/solo-mining/${device.slug}`}
+            class="group flex flex-col sm:flex-row gap-4 bg-[#111827] rounded-xl border border-slate-800/80 p-5 hover:border-emerald-500/60 transition-colors"
+          >
+            <div class="w-full sm:w-28 h-28 rounded-lg bg-[#0B0F17] border border-slate-800/90 p-3 flex items-center justify-center flex-shrink-0">
+              {device.imageUrl ? (
+                <img
+                  src={device.imageUrl}
+                  alt={device.name}
+                  loading="lazy"
+                  class="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
+                />
+              ) : (
+                <span class="text-xs font-mono text-slate-500">SOLO</span>
+              )}
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-slate-100 group-hover:text-emerald-400 transition-colors">{device.name}</h2>
+                <span class="text-xs font-mono tabular-nums px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                  {device.hashrateThs} TH/s
+                </span>
+              </div>
+              <p class="text-xs font-mono tabular-nums text-slate-400 mt-1">
+                {device.manufacturer} · {device.powerWatts}W · {device.noiseDb} dB
+              </p>
+              {device.soloOdds && (
+                <dl class="mt-4 grid grid-cols-3 gap-2 text-xs border-t border-slate-800/80 pt-3 font-mono tabular-nums">
+                  <div>
+                    <dt class="text-slate-500">Tages-Chance</dt>
+                    <dd class="font-semibold text-emerald-400">
+                      {device.soloOdds.dailyBlockOddsPct.toExponential(4)}%
+                    </dd>
+                  </div>
+                  <div>
+                    <dt class="text-slate-500">Jahres-Chance</dt>
+                    <dd class="font-semibold text-slate-200">
+                      {device.soloOdds.yearlyBlockOddsPct.toFixed(5)}%
+                    </dd>
+                  </div>
+                  <div>
+                    <dt class="text-slate-500">Erwartungswert</dt>
+                    <dd class="font-semibold text-slate-200">
+                      {Math.round(device.soloOdds.expectedYearsToBlock).toLocaleString('de-DE')} J.
+                    </dd>
+                  </div>
+                </dl>
+              )}
+            </div>
+          </a>
+        ))
+      }
+    </div>
+
+    <ProvenanceFooter
+      client:load
+      lang="de"
+      source="mempool.space + WhatToMine (BTC Difficulty #922371)"
+      fetchedAtIso={fixtureFetchedAt}
+      sourceUpdatedAtIso={fixtureFetchedAt}
+      blockHeight={922371}
+      snapshotId="solo-poisson-922371-de"
+      initialStatus="fresh"
+      freshTtlSec={180}
+      staleMaxSec={600}
+    />
+  </section>
+</BaseLayout>

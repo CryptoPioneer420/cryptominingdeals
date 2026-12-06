@@ -1,0 +1,114 @@
+---
+import {
+  resolveVendorTrustBadge,
+  UNVERIFIED_BADGE_COPY,
+  type VendorTrustRecord,
+  type VendorStatus,
+  type VendorBadgeKey,
+} from '@/data/uiTrustBadges';
+import { PUBLIC_RENDER_VENDOR_LABELS } from '@/config/gates';
+
+interface Props {
+  vendor?: VendorTrustRecord;
+  status?: VendorStatus | string;
+  badgeKey?: VendorBadgeKey | string;
+  evidenceUrls?: string[];
+  verifiedAt?: string;
+  notes?: string;
+  lang?: 'de' | 'en';
+  forceShowFixtureBadges?: boolean;
+}
+
+const {
+  vendor,
+  status,
+  badgeKey,
+  evidenceUrls = [],
+  verifiedAt,
+  notes,
+  lang = 'de',
+  forceShowFixtureBadges = false,
+} = Astro.props;
+
+const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
+const showInternalLabels =
+  PUBLIC_RENDER_VENDOR_LABELS || isAdminPreview || forceShowFixtureBadges;
+
+const record: VendorTrustRecord = vendor ?? {
+  name: 'Vendor',
+  url: 'https://example.com',
+  status,
+  badge_key: badgeKey,
+  evidence_urls: evidenceUrls,
+  verified_at: verifiedAt,
+  notes,
+};
+
+const resolved = showInternalLabels
+  ? resolveVendorTrustBadge(record, lang)
+  : {
+      isValid: false,
+      effectiveStatus: 'unverified' as const,
+      badgeLabel: 'unverifiziert',
+      shortText:
+        lang === 'de' ? UNVERIFIED_BADGE_COPY.shortTextDe : UNVERIFIED_BADGE_COPY.shortTextEn,
+      evidenceUrls: [],
+      verifiedAt: null,
+      notes: null,
+    };
+
+const badgeStyles: Record<string, string> = {
+  legit: 'badge-success',
+  suspect: 'badge-warning',
+  scam: 'badge-error',
+  unverified: 'badge-passive',
+};
+---
+
+<div class="rounded-lg border border-gray-200 dark:border-gray-700 p-3 bg-gray-50/70 dark:bg-gray-800/50 space-y-1.5 text-xs">
+  <div class="flex flex-wrap items-center gap-2">
+    <span class={`badge ${badgeStyles[resolved.effectiveStatus] ?? 'badge-passive'}`}>
+      {resolved.badgeLabel}
+    </span>
+    {
+      showInternalLabels && resolved.verifiedAt && (
+        <span class="text-gray-500 dark:text-gray-400 font-mono text-[11px]">
+          {lang === 'de' ? 'Geprüft:' : 'Checked:'} {resolved.verifiedAt}
+        </span>
+      )
+    }
+  </div>
+
+  <!-- Mandatory visible short-text caveat (never render legit or any badge without its caveat) -->
+  <p class="text-gray-600 dark:text-gray-300 leading-relaxed">
+    {resolved.shortText}
+  </p>
+
+  {
+    showInternalLabels && resolved.notes && resolved.effectiveStatus !== 'legit' && (
+      <p class="text-gray-500 dark:text-gray-400 italic text-[11px]">
+        {resolved.notes}
+      </p>
+    )
+  }
+
+  {
+    showInternalLabels && resolved.evidenceUrls.length > 0 && (
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <span class="font-medium text-gray-500 dark:text-gray-400">
+          {lang === 'de' ? 'Belege:' : 'Evidence:'}
+        </span>
+        {resolved.evidenceUrls.map((url, idx) => (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            class="text-brand-600 dark:text-brand-400 hover:underline font-mono text-[11px]"
+          >
+            [{idx + 1}]
+          </a>
+        ))}
+      </div>
+    )
+  }
+</div>

@@ -1,0 +1,23 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import HostingDirectory from '@/components/islands/HostingDirectory';
+import type { AppSettings } from '@/types';
+
+const defaultSettings: AppSettings = {
+  electricityCost: 0.1,
+  currency: 'USD',
+  language: 'en',
+  theme: 'dark',
+  poolFee: 1.5,
+};
+---
+
+<BaseLayout
+  title="ASIC Hosting & Colocation Directory — Power Rates, MOQ & Accepted Hardware"
+  description="Compare global ASIC mining hosting facilities by all-in $/kWh power rate, minimum order quantity (MOQ), cooling type (Air, Hydro 3U, Immersion), and accepted miner models."
+  lang="en"
+  alternatePathEn="/hosting"
+  alternatePathDe="/de/hosting"
+>
+  <HostingDirectory client:load settings={defaultSettings} />
+</BaseLayout>

@@ -1,0 +1,301 @@
+@import "tailwindcss";
+
+/* Enable class-based dark mode in Tailwind v4 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tailwind v4: Variant 3 — Nordic Clean Infrastructure & Energy Theme */
+@theme {
+  /* Brand & Nordic Palette */
+  --color-mineral: #F6F8F7;
+  --color-surface-light: #FFFFFF;
+  --color-slate-text: #0F172A;
+  --color-slate-border: #E2E8F0;
+  --color-fjord: #0F4C81;
+  --color-fjord-hover: #0B3B66;
+  --color-fjord-light: #E8F1F8;
+  --color-sage: #107E54;
+  --color-sage-bg: #EBF7F1;
+  --color-subtle-slate: #64748B;
+
+  /* Deep Fjord Night Dark Palette */
+  --color-fjord-dark: #0B1118;
+  --color-fjord-card: #131C26;
+  --color-fjord-border: #22303F;
+  --color-dark-text: #F1F5F9;
+  --color-dark-muted: #94A3B8;
+  --color-fjord-accent: #38BDF8;
+
+  /* Legacy brand scale mapped to Deep Fjord & Sage */
+  --color-brand-50: #E8F1F8;
+  --color-brand-100: #D1E3F1;
+  --color-brand-200: #A3C7E3;
+  --color-brand-300: #75ABD5;
+  --color-brand-400: #38BDF8;
+  --color-brand-500: #0F4C81;
+  --color-brand-600: #0F4C81;
+  --color-brand-700: #0B3B66;
+  --color-brand-800: #082B4B;
+  --color-brand-900: #051B30;
+  --color-brand-950: #03101D;
+
+  /* Variant 3 Typography: Plus Jakarta Sans + Space Grotesk + JetBrains Mono */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
+
+  /* Animations */
+  --animate-fade-in: fadeIn 200ms ease-out;
+  --animate-slide-up: slideUp 300ms ease-out;
+
+  @keyframes fadeIn {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+
+  @keyframes slideUp {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+}
+
+/* Base typography & smooth transitions */
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nordic Structural Hairline Borders */
+.nordic-border {
+  border-color: #E2E8F0;
+}
+
+html.dark .nordic-border {
+  border-color: #22303F;
+}
+
+/* ============================================================================
+   Nordic Birch Light vs. Deep Fjord Night Dark Adaptive Theme Mapping
+   Ensures all cards, tables, inputs, and badges switch cleanly between
+   Light Mode (default: #F6F8F7 / #FFFFFF / #0F172A / #0F4C81 / #107E54)
+   and Dark Mode (#0B1118 / #131C26 / #22303F / #F1F5F9 / #38BDF8)
+   ============================================================================ */
+
+html:not(.dark) body {
+  background-color: #F6F8F7;
+  color: #0F172A;
+}
+
+html.dark body {
+  background-color: #0B1118;
+  color: #F1F5F9;
+}
+
+/* Elevated Cards (#FFFFFF in Light, #131C26 in Dark) */
+html:not(.dark) .bg-\[\#111827\] {
+  background-color: #FFFFFF !important;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04);
+}
+
+html.dark .bg-\[\#111827\] {
+  background-color: #131C26 !important;
+}
+
+/* Recessed Wells / Pedestals / Table Headers (#F6F8F7 or #F1F5F3 in Light, #0B1118 in Dark) */
+html:not(.dark) .bg-\[\#0B0F17\],
+html:not(.dark) .bg-\[\#0B0F17\]\/60,
+html:not(.dark) .bg-slate-950,
+html:not(.dark) .bg-slate-900,
+html:not(.dark) .bg-slate-900\/90,
+html:not(.dark) .bg-slate-900\/80,
+html:not(.dark) .bg-slate-900\/50 {
+  background-color: #F6F8F7 !important;
+}
+
+html.dark .bg-\[\#0B0F17\] {
+  background-color: #0B1118 !important;
+}
+
+html:not(.dark) thead tr.bg-\[\#0B0F17\] {
+  background-color: #F1F5F3 !important;
+}
+
+/* Borders (#E2E8F0 in Light, #22303F in Dark) */
+html:not(.dark) .border-slate-800,
+html:not(.dark) .border-slate-800\/90,
+html:not(.dark) .border-slate-800\/80,
+html:not(.dark) .border-slate-800\/70,
+html:not(.dark) .border-slate-700,
+html:not(.dark) .border-slate-700\/80 {
+  border-color: #E2E8F0 !important;
+}
+
+html.dark .border-slate-800,
+html.dark .border-slate-800\/90,
+html.dark .border-slate-800\/80,
+html.dark .border-slate-800\/70 {
+  border-color: #22303F !important;
+}
+
+html:not(.dark) .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]),
+html:not(.dark) .divide-slate-800\/70 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #E2E8F0 !important;
+}
+
+html.dark .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-800\/70 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #22303F !important;
+}
+
+/* Typography Hierarchy in Light Mode */
+html:not(.dark) .text-slate-100,
+html:not(.dark) .text-slate-200 {
+  color: #0F172A !important;
+}
+
+html:not(.dark) .text-slate-300 {
+  color: #334155 !important;
+}
+
+html:not(.dark) .text-slate-400,
+html:not(.dark) .text-slate-500 {
+  color: #64748B !important;
+}
+
+/* Nordic Accents in Light Mode: Renewable Sage (#107E54) & Deep Fjord Blue (#0F4C81) */
+html:not(.dark) .text-emerald-400,
+html:not(.dark) .text-emerald-300 {
+  color: #107E54 !important;
+}
+
+html:not(.dark) .bg-emerald-500\/15,
+html:not(.dark) .bg-emerald-500\/20,
+html:not(.dark) .bg-emerald-500\/10,
+html:not(.dark) .bg-emerald-950\/20,
+html:not(.dark) .bg-emerald-950\/25,
+html:not(.dark) .bg-emerald-950\/30 {
+  background-color: #EBF7F1 !important;
+}
+
+html:not(.dark) .border-emerald-500\/30,
+html:not(.dark) .border-emerald-500\/40,
+html:not(.dark) .border-emerald-500\/50 {
+  border-color: #A7F3D0 !important;
+}
+
+html:not(.dark) .text-sky-300,
+html:not(.dark) .text-sky-400 {
+  color: #0F4C81 !important;
+}
+
+html:not(.dark) .bg-sky-500\/15,
+html:not(.dark) .bg-sky-500\/20,
+html:not(.dark) .bg-sky-950\/20,
+html:not(.dark) .bg-sky-950\/30 {
+  background-color: #E8F1F8 !important;
+}
+
+html:not(.dark) .text-amber-300,
+html:not(.dark) .text-amber-400,
+html:not(.dark) .text-amber-200 {
+  color: #B45309 !important;
+}
+
+html:not(.dark) .bg-amber-500\/15,
+html:not(.dark) .bg-amber-500\/20,
+html:not(.dark) .bg-amber-950\/15,
+html:not(.dark) .bg-amber-950\/20,
+html:not(.dark) .bg-amber-950\/25,
+html:not(.dark) .bg-amber-950\/30 {
+  background-color: #FEF3C7 !important;
+}
+
+html:not(.dark) .text-rose-300,
+html:not(.dark) .text-rose-400,
+html:not(.dark) .text-rose-200 {
+  color: #BE123C !important;
+}
+
+html:not(.dark) .bg-rose-500\/15,
+html:not(.dark) .bg-rose-500\/20,
+html:not(.dark) .bg-rose-950\/20,
+html:not(.dark) .bg-rose-950\/30 {
+  background-color: #FFE4E6 !important;
+}
+
+/* Primary Buttons in Variant 3 use Deep Fjord Blue (#0F4C81) */
+.bg-emerald-600 {
+  background-color: #0F4C81 !important;
+}
+
+.bg-emerald-600:hover,
+.hover\:bg-emerald-500:hover {
+  background-color: #0B3B66 !important;
+}
+
+/* Table row hover in Light vs Dark */
+html:not(.dark) .hover\:bg-slate-900\/60:hover,
+html:not(.dark) .hover\:bg-slate-900\/50:hover,
+html:not(.dark) .hover\:bg-slate-900:hover {
+  background-color: #F6F8F7 !important;
+}
+
+html.dark .hover\:bg-slate-900\/60:hover,
+html.dark .hover\:bg-slate-900\/50:hover {
+  background-color: #162330 !important;
+}
+
+/* 360° Hardware Showroom Turntable */
+@keyframes turntable360Y {
+  0% {
+    transform: perspective(1100px) rotateX(4deg) rotateY(0deg);
+  }
+  50% {
+    transform: perspective(1100px) rotateX(4deg) rotateY(180deg);
+  }
+  100% {
+    transform: perspective(1100px) rotateX(4deg) rotateY(360deg);
+  }
+}
+
+.turntable-stage {
+  perspective: 1100px;
+  transform-style: preserve-3d;
+}
+
+.animate-turntable-360 {
+  animation: turntable360Y 18s linear infinite;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.turntable-stage:hover .animate-turntable-360 {
+  animation-play-state: paused;
+}
+
+.hover-turntable-360 {
+  transform: perspective(900px) rotateX(2deg) rotateY(0deg);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.group:hover .hover-turntable-360,
+tr:hover .hover-turntable-360 {
+  animation: turntable360Y 10s linear infinite;
+}
+
+.turntable-pedestal-ring {
+  background: radial-gradient(ellipse at center, rgba(15, 76, 129, 0.16) 0%, rgba(16, 126, 84, 0.05) 55%, transparent 75%);
+  border: 1px dashed rgba(15, 76, 129, 0.32);
+  transform: rotateX(76deg);
+}

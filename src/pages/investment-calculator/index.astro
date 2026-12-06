@@ -1,0 +1,45 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import InvestmentOptimizer from '@/components/islands/InvestmentOptimizer';
+import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
+import { getCatalogMiners } from '@/lib/catalog';
+
+const catalogMiners = getCatalogMiners();
+const fixtureFetchedAt = '2026-11-05T19:15:30Z';
+---
+
+<BaseLayout
+  title="ASIC Investment & ROI Calculator — Smart System Recommendations & Profit Alerts"
+  description="Calculate the optimal ASIC miner allocation for your budget and electricity rate, compare SHA-256 vs. Scrypt ROI, and set automated email profitability alerts."
+  lang="en"
+  alternatePathEn="/investment-calculator"
+  alternatePathDe="/de/investment-calculator"
+>
+  <div class="space-y-8">
+    <nav aria-label="Breadcrumb" class="text-xs font-mono text-slate-400 flex items-center gap-2">
+      <a href="/" class="hover:text-emerald-400 transition-colors">Catalog</a>
+      <span class="text-slate-600">/</span>
+      <span class="text-slate-100 font-semibold">Investment & ROI Optimizer</span>
+    </nav>
+
+    <InvestmentOptimizer
+      client:load
+      lang="en"
+      catalogMiners={catalogMiners}
+      initialElectricityCost={0.08}
+      initialCurrency="USD"
+    />
+
+    <ProvenanceFooter
+      client:load
+      lang="en"
+      source="F03 Oracle Snapshot + F04 Catalog Specs"
+      fetchedAtIso={fixtureFetchedAt}
+      sourceUpdatedAtIso={fixtureFetchedAt}
+      snapshotId="investment-optimizer-v2"
+      initialStatus="fresh"
+      freshTtlSec={360}
+      staleMaxSec={900}
+    />
+  </div>
+</BaseLayout>

@@ -1,0 +1,330 @@
+---
+import '@/styles/global.css';
+import {
+  PRODUCTION_RELEASE,
+  PUBLIC_LIVE_PUBLISH,
+  PUBLIC_RENDER_VENDOR_LABELS,
+  ORACLE_POLLING_MODE,
+} from '@/config/gates';
+import { getLatestOracleSnapshot } from '@/lib/catalog';
+import GlobalParamBar from '@/components/islands/GlobalParamBar';
+
+const oracleSnapshot = getLatestOracleSnapshot();
+const btcPrice = oracleSnapshot.prices.BTC.priceUsd;
+const ltcPrice = oracleSnapshot.prices.LTC.priceUsd;
+const dogePrice = oracleSnapshot.prices.DOGE.priceUsd;
+const btcDiffT = (oracleSnapshot.networks.BTC.difficulty / 1e12).toFixed(2);
+const btcBlock = oracleSnapshot.networks.BTC.blockHeight;
+const dogeBlock = oracleSnapshot.networks.DOGE.blockHeight;
+
+interface Props {
+  title: string;
+  description?: string;
+  canonicalUrl?: string;
+  lang?: 'en' | 'de';
+  alternatePathEn?: string;
+  alternatePathDe?: string;
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[] | null;
+}
+
+const {
+  title,
+  description = 'Compare ASIC miners, real-time profitability, landed costs, vendor status checks, and heat recovery calculators.',
+  canonicalUrl,
+  lang = 'en',
+  alternatePathEn,
+  alternatePathDe,
+  noindex = false,
+  jsonLd,
+} = Astro.props;
+
+const siteOrigin = Astro.site?.origin ?? 'https://cryptominingdeals.com';
+const pathname = Astro.url.pathname;
+
+const cleanPath = pathname.replace(/^\/de(?=\/|$)/, '') || '/';
+const enUrl = new URL(alternatePathEn ?? cleanPath, siteOrigin).toString();
+const deUrl = new URL(
+  alternatePathDe ?? (cleanPath === '/' ? '/de' : `/de${cleanPath}`),
+  siteOrigin
+).toString();
+const resolvedCanonical = canonicalUrl ?? (lang === 'de' ? deUrl : enUrl);
+
+// Fail-closed gate: while PUBLIC_LIVE_PUBLISH is false, force noindex, nofollow
+const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
+const enforceNoIndex = !PUBLIC_LIVE_PUBLISH || isAdminPreview || noindex;
+const langPrefix = lang === 'de' ? '/de' : '';
+
+const isCatalogActive = cleanPath === '/' || cleanPath.startsWith('/miners');
+const isOptimizerActive = cleanPath.startsWith('/investment-calculator');
+const isHostingActive = cleanPath.startsWith('/hosting');
+const isSoloActive = cleanPath.startsWith('/solo-mining');
+const isScamActive = cleanPath.startsWith('/scam-protection');
+---
+
+<!doctype html>
+<html lang={lang} class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {enforceNoIndex && <meta name="robots" content="noindex, nofollow" />}
+
+    <!-- Canonical & Internationalization (hreflang) -->
+    <link rel="canonical" href={resolvedCanonical} />
+    <link rel="alternate" hreflang="en" href={enUrl} />
+    <link rel="alternate" hreflang="de" href={deUrl} />
+    <link rel="alternate" hreflang="x-default" href={enUrl} />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={resolvedCanonical} />
+    <meta property="og:locale" content={lang === 'de' ? 'de_DE' : 'en_US'} />
+
+    <!-- Variant 3 Fonts: Plus Jakarta Sans + Space Grotesk + JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Instant Theme Hydrator (Default: Nordic Birch Light, toggleable to Deep Fjord Night Dark) -->
+    <script is:inline>
+      (function () {
+        try {
+          var savedTheme = localStorage.getItem('cmd_theme_v2');
+          if (savedTheme === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Optional JSON-LD Prop or Named Slot -->
+    {
+      jsonLd && (
+        <script
+          type="application/ld+json"
+          is:inline
+          set:html={JSON.stringify(jsonLd)}
+        />
+      )
+    }
+    <slot name="json-ld" />
+    <slot name="head" />
+  </head>
+  <body class="min-h-screen bg-[#F6F8F7] dark:bg-[#0B1118] text-[#0F172A] dark:text-[#F1F5F9] font-sans transition-colors duration-200 antialiased flex flex-col selection:bg-[#0F4C81] selection:text-white">
+    {
+      !PUBLIC_LIVE_PUBLISH && (
+        <div
+          role="status"
+          data-testid="staging-gate-banner"
+          class="bg-[#FFFBEB] dark:bg-amber-950/90 text-amber-900 dark:text-amber-100 border-b border-amber-300/80 dark:border-amber-800/80 px-6 py-1.5 text-[11px] font-mono"
+        >
+          <div class="max-w-[1520px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold">
+                {lang === 'de'
+                  ? 'PREVIEW / STAGING-MODUS — Keine Live-Publikationsfreigabe (noindex, nofollow aktiv)'
+                  : 'PREVIEW / STAGING MODE — Not cleared for live publication (noindex, nofollow active)'}
+              </span>
+              {isAdminPreview && (
+                <span
+                  data-testid="admin-audit-preview-pill"
+                  class="px-2 py-0.5 rounded-full bg-[#EBF7F1] dark:bg-emerald-500/20 border border-[#107E54]/40 text-[#107E54] dark:text-emerald-200 font-bold tracking-wide"
+                >
+                  ADMIN AUDIT PREVIEW (Internal Vendor Labels Active)
+                </span>
+              )}
+            </div>
+            <span class="text-amber-700 dark:text-amber-300 tabular-nums">
+              production_release={String(PRODUCTION_RELEASE)} · public_live_publish=
+              {String(PUBLIC_LIVE_PUBLISH)} · vendor_labels={String(PUBLIC_RENDER_VENDOR_LABELS)} ·
+              oracle={ORACLE_POLLING_MODE}
+            </span>
+          </div>
+        </div>
+      )
+    }
+
+    <!-- Top Energy & Hashrate Telemetry Ticker (Variant 3 Stitch Design) -->
+    <div
+      data-testid="market-telemetry-ticker"
+      class="border-b nordic-border bg-[#EDF2F0] dark:bg-[#0E1620] text-[11px] font-mono text-[#64748B] dark:text-[#94A3B8] px-4 sm:px-6 py-1.5"
+    >
+      <div class="max-w-[1520px] mx-auto flex items-center justify-between gap-4">
+        <div class="flex items-center space-x-5 overflow-x-auto whitespace-nowrap scrollbar-hide">
+          <div class="flex items-center space-x-2">
+            <span class="w-2 h-2 rounded-full bg-[#107E54] dark:bg-emerald-400"></span>
+            <span class="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+              NORDIC CLEAN INFRASTRUCTURE
+            </span>
+            <span class="text-slate-300 dark:text-slate-700">|</span>
+          </div>
+          <div class="flex items-center space-x-1.5">
+            <span>BTC:</span>
+            <span class="font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
+              ${btcPrice.toLocaleString('en-US')}
+            </span>
+            <span class="text-[10px] opacity-80">(#{btcBlock})</span>
+          </div>
+          <div class="flex items-center space-x-1.5">
+            <span>FPPS HASHPRICE:</span>
+            <span class="font-bold text-[#0F4C81] dark:text-[#38BDF8] tabular-nums">
+              ~$0.0542 / TH / {lang === 'de' ? 'TAG' : 'DAY'}
+            </span>
+          </div>
+          <div class="flex items-center space-x-1.5">
+            <span>LTC + DOGE:</span>
+            <span class="font-bold text-[#107E54] dark:text-emerald-400 tabular-nums">
+              ${ltcPrice.toFixed(2)} / ${dogePrice.toFixed(4)}
+            </span>
+            <span class="text-[10px] opacity-80">(#{dogeBlock})</span>
+          </div>
+          <div class="flex items-center space-x-1.5">
+            <span>DIFFICULTY:</span>
+            <span class="font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
+              {btcDiffT} T
+            </span>
+          </div>
+        </div>
+
+        <div class="hidden xl:flex items-center space-x-4 text-[10px] font-mono flex-shrink-0">
+          <span class="text-[#107E54] dark:text-emerald-400 flex items-center gap-1 font-semibold">
+            ● F03 SNAPSHOT: {oracleSnapshot.freshness_status.toUpperCase()}
+          </span>
+          <a
+            href={`${langPrefix}/hosting`}
+            class="text-[#0F4C81] dark:text-[#38BDF8] font-semibold hover:underline"
+          >
+            {lang === 'de' ? 'COLOCATION AB $0.048/kWh →' : 'COLOCATION FROM $0.048/kWh →'}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Primary Header: Polestar & Ørsted Architectural Simplicity (Variant 3) -->
+    <header class="border-b nordic-border bg-white dark:bg-[#131C26] sticky top-0 z-40 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <div class="max-w-[1520px] mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-4">
+        <!-- Brand & Architectural Navigation -->
+        <div class="flex items-center space-x-8">
+          <a href={lang === 'de' ? '/de' : '/'} class="flex items-center space-x-3 group">
+            <div class="w-9 h-9 rounded-lg bg-[#0F4C81] text-white flex items-center justify-center font-display font-bold text-sm tracking-tighter shadow-xs">
+              CMD
+            </div>
+            <div>
+              <div class="font-display text-lg font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] leading-none">
+                CryptoMiningDeals
+              </div>
+              <div class="text-[9px] font-mono tracking-wider text-[#64748B] dark:text-[#94A3B8] uppercase mt-1">
+                Nordic Clean Infrastructure & Energy
+              </div>
+            </div>
+          </a>
+
+          <nav class="hidden lg:flex items-center space-x-6 text-[13px] font-medium text-[#64748B] dark:text-slate-300">
+            <a
+              href={lang === 'de' ? '/de' : '/'}
+              class={`py-1 border-b-2 transition-colors flex items-center gap-1.5 ${
+                isCatalogActive
+                  ? 'text-[#0F4C81] dark:text-[#38BDF8] font-bold border-[#0F4C81] dark:border-[#38BDF8]'
+                  : 'border-transparent hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+            >
+              <span>{lang === 'de' ? 'Hardware-Katalog' : 'Hardware Catalog'}</span>
+              <span class="text-[10px] font-mono bg-[#F6F8F7] dark:bg-[#0B1118] border nordic-border px-1.5 py-0.5 rounded text-[#64748B] dark:text-[#94A3B8]">
+                457
+              </span>
+            </a>
+
+            <a
+              href={`${langPrefix}/investment-calculator`}
+              class={`py-1 border-b-2 transition-colors ${
+                isOptimizerActive
+                  ? 'text-[#0F4C81] dark:text-[#38BDF8] font-bold border-[#0F4C81] dark:border-[#38BDF8]'
+                  : 'border-transparent hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+            >
+              {lang === 'de' ? 'CapEx & ROI Optimizer' : 'CapEx & ROI Optimizer'}
+            </a>
+
+            <a
+              href={`${langPrefix}/hosting`}
+              class={`py-1 border-b-2 transition-colors ${
+                isHostingActive
+                  ? 'text-[#0F4C81] dark:text-[#38BDF8] font-bold border-[#0F4C81] dark:border-[#38BDF8]'
+                  : 'border-transparent hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+            >
+              {lang === 'de' ? 'Colocation & Hosting' : 'Verified Colocation'}
+            </a>
+
+            <a
+              href={`${langPrefix}/solo-mining`}
+              class={`py-1 border-b-2 transition-colors ${
+                isSoloActive
+                  ? 'text-[#0F4C81] dark:text-[#38BDF8] font-bold border-[#0F4C81] dark:border-[#38BDF8]'
+                  : 'border-transparent hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+            >
+              {lang === 'de' ? 'Solo-Mining' : 'Solo Mining'}
+            </a>
+
+            <a
+              href={`${langPrefix}/scam-protection`}
+              class={`py-1 border-b-2 transition-colors ${
+                isScamActive
+                  ? 'text-[#0F4C81] dark:text-[#38BDF8] font-bold border-[#0F4C81] dark:border-[#38BDF8]'
+                  : 'border-transparent hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+            >
+              {lang === 'de' ? 'Scam Audit Desk' : 'Scam Audit Desk'}
+            </a>
+          </nav>
+        </div>
+
+        <!-- Global Controls & Tactile Light/Dark Switch -->
+        <GlobalParamBar client:load lang={lang} enUrl={enUrl} deUrl={deUrl} />
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-[1520px] w-full mx-auto px-4 sm:px-6 py-8">
+      <slot />
+    </main>
+
+    <!-- Nordic Architectural Footer (Variant 3) -->
+    <footer class="border-t nordic-border bg-white dark:bg-[#131C26] py-10 px-6 mt-16 text-xs font-mono text-[#64748B] dark:text-[#94A3B8]">
+      <div class="max-w-[1520px] mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+        <div class="flex items-center space-x-3">
+          <div class="w-6 h-6 rounded bg-[#0F4C81] text-white flex items-center justify-center font-display font-bold text-[10px]">
+            CMD
+          </div>
+          <div>
+            <span class="font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+              CryptoMiningDeals Institutional Registry
+            </span>{' '}
+            — F03 Oracle Telemetry & F04 Thermodynamic Spec Verification
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-6 text-[11px]">
+          <a href={`${langPrefix}/investment-calculator`} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
+            {lang === 'de' ? 'CapEx & ROI Optimizer' : 'CapEx & ROI Optimizer'}
+          </a>
+          <a href={`${langPrefix}/hosting`} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
+            {lang === 'de' ? 'Colocation-Verzeichnis' : 'Colocation Registry'}
+          </a>
+          <a href={`${langPrefix}/scam-protection`} class="hover:text-[#0F4C81] dark:hover:text-[#38BDF8]">
+            {lang === 'de' ? 'Scam Audit & Blacklist' : 'Scam Audit & Blacklist'}
+          </a>
+          <span>© {new Date().getFullYear()} CryptoMiningDeals</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

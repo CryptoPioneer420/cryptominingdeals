@@ -1,0 +1,16 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ScamProtectionBoard from '@/components/islands/ScamProtectionBoard';
+
+const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
+---
+
+<BaseLayout
+  title="ASIC Scam-Protection — Blacklist, Fraud Schemes & Community Incident Reports"
+  description="Protect your mining hardware investment against cloned manufacturer domains, irreversible USDT prepayment traps, and fake hosting contracts. Read and submit community incident reports."
+  lang="en"
+  alternatePathEn="/scam-protection"
+  alternatePathDe="/de/scam-protection"
+>
+  <ScamProtectionBoard client:load lang="en" isAdminPreview={isAdminPreview} />
+</BaseLayout>

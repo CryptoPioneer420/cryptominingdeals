@@ -1,0 +1,48 @@
+{
+  "name": "cryptominingdeals-v2",
+  "type": "module",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "test": "vitest run",
+    "typecheck": "astro check && tsc --noEmit",
+    "scripts:prepare-v2-seed": "tsx scripts/prepare-v2-seed.ts",
+    "scripts:download-images": "tsx scripts/download-images.ts",
+    "scripts:upload-cloudinary": "tsx scripts/upload-to-cloudinary.ts",
+    "scripts:normalize-csv": "tsx scripts/normalize-csv.ts",
+    "scripts:import-supabase": "tsx scripts/import-to-supabase.ts",
+    "scripts:generate-sitemap": "tsx scripts/generate-sitemap.ts"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^12.6.0",
+    "@astrojs/react": "^4.3.0",
+    "@supabase/supabase-js": "^2.87.1",
+    "@tailwindcss/postcss": "^4.2.0",
+    "astro": "^5.16.0",
+    "lucide-react": "^0.556.0",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "@types/node": "^22.19.11",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "autoprefixer": "^10.4.24",
+    "cloudinary": "^2.9.0",
+    "csv-parse": "^6.1.0",
+    "dotenv": "^17.3.1",
+    "postcss": "^8.5.6",
+    "postgres": "^3.4.8",
+    "tailwindcss": "^4.2.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.0"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-11-06T05:51:02.634Z",
+  "mode": "dry_run",
+  "miners": {
+    "totalInNormalizedData": 457,
+    "f04ValidCount": 457,
+    "f04RejectedQuarantinedCount": 0,
+    "calculableCount": 234,
+    "notCalculableCount": 223,
+    "hydroCanCalculateNetWithCoolingCount": 33,
+    "breakdownByAlgorithm": {
+      "sha256Calculable": 188,
+      "scryptCalculable": 46,
+      "otherSpecOnlyNotCalculable": 223
+    },
+    "quarantinedCases": []
+  },
+  "vendors": {
+    "totalInSeed": 32,
+    "validPrefixAndEvidenceCount": 32,
+    "invalidOrUnverifiedCount": 0,
+    "countsByStatus": {
+      "legit": 16,
+      "suspect": 15,
+      "scam": 1
+    }
+  }
+}

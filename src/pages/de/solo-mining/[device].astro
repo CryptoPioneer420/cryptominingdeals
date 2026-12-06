@@ -1,0 +1,107 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
+import { getSoloMiningDevices } from '@/lib/catalog';
+import { BTC_SOLO_REFERENCE_DIFFICULTY } from '@/utils/calculations';
+
+const { device = 'bitaxe-gamma-601' } = Astro.params;
+const allDevices = getSoloMiningDevices();
+const entry = allDevices.find((d) => d.slug.toLowerCase() === device.toLowerCase());
+
+if (!entry || !entry.soloOdds) {
+  return Astro.redirect('/de/solo-mining');
+}
+
+const odds = entry.soloOdds;
+const oneInYears = 1 / odds.yearlyBlockProbability;
+const fixtureFetchedAt = '2026-11-05T19:15:30Z';
+---
+
+<BaseLayout
+  title={`${entry.name} Solo-Mining Wahrscheinlichkeit (Poisson -Math.expm1)`}
+  description={`Exakte Poisson-Blockwahrscheinlichkeiten für ${entry.name} (${entry.hashrateThs} TH/s) bei Bitcoin-Difficulty ${BTC_SOLO_REFERENCE_DIFFICULTY}.`}
+  lang="de"
+  alternatePathEn={`/solo-mining/${entry.slug}`}
+  alternatePathDe={`/de/solo-mining/${entry.slug}`}
+>
+  <article class="space-y-6">
+    <nav class="text-xs font-mono text-slate-400 flex items-center gap-2">
+      <a href="/de/solo-mining" class="hover:text-emerald-400 transition-colors">Solo-Mining</a>
+      <span>/</span>
+      <span class="text-slate-100 font-semibold">{entry.name}</span>
+    </nav>
+
+    <div class="bg-[#111827] rounded-xl border border-slate-800/80 p-6 space-y-6">
+      <div class="flex flex-col sm:flex-row items-center gap-6">
+        <div class="w-36 h-36 rounded-xl bg-[#0B0F17] border border-slate-800/90 p-4 flex items-center justify-center flex-shrink-0">
+          {entry.imageUrl ? (
+            <img
+              src={entry.imageUrl}
+              alt={entry.name}
+              loading="eager"
+              class="max-h-full max-w-full object-contain"
+            />
+          ) : (
+            <span class="text-xs font-mono text-slate-500">SOLO</span>
+          )}
+        </div>
+        <div>
+          <span class="text-xs font-mono text-emerald-400 uppercase tracking-wider">
+            {entry.manufacturer} · SHA-256 Solo-Lotterie
+          </span>
+          <h1 class="text-3xl font-bold text-slate-100 mt-1">{entry.name}</h1>
+          <p class="text-sm font-mono tabular-nums text-slate-400 mt-1">
+            Hashrate: <strong class="text-slate-200">{entry.hashrateThs} TH/s</strong> · Leistung:{' '}
+            <strong class="text-slate-200">{entry.powerWatts} W</strong> · Lautstärke: <strong class="text-slate-200">{entry.noiseDb} dB</strong>
+          </p>
+        </div>
+      </div>
+
+      <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 border-t border-slate-800/80 pt-6 font-mono tabular-nums">
+        <div class="p-4 rounded-xl bg-[#0B0F17] border border-slate-800/80">
+          <dt class="text-xs text-slate-400">λ_day (Erwartete Blöcke / Tag)</dt>
+          <dd class="text-base font-bold text-slate-100 mt-1">
+            {odds.lambdaDay.toExponential(6)}
+          </dd>
+        </div>
+        <div class="p-4 rounded-xl bg-[#0B0F17] border border-slate-800/80">
+          <dt class="text-xs text-slate-400">Tägliche Block-Chance P_day</dt>
+          <dd class="text-base font-bold text-emerald-400 mt-1">
+            {odds.dailyBlockOddsPct.toFixed(8)}%
+          </dd>
+          <dd class="text-[11px] text-slate-500 mt-0.5">
+            1 zu {Math.round(odds.oneInDays).toLocaleString('de-DE')} Tagen
+          </dd>
+        </div>
+        <div class="p-4 rounded-xl bg-[#0B0F17] border border-slate-800/80">
+          <dt class="text-xs text-slate-400">Jährliche Block-Chance P_year</dt>
+          <dd class="text-base font-bold text-amber-300 mt-1">
+            {odds.yearlyBlockOddsPct.toFixed(6)}%
+          </dd>
+          <dd class="text-[11px] text-slate-500 mt-0.5">
+            1 zu {Math.round(oneInYears).toLocaleString('de-DE')} Jahren
+          </dd>
+        </div>
+        <div class="p-4 rounded-xl bg-[#0B0F17] border border-slate-800/80">
+          <dt class="text-xs text-slate-400">Erwartungswert bis 1 Block</dt>
+          <dd class="text-base font-bold text-slate-100 mt-1">
+            {odds.expectedYearsToBlock.toFixed(1)} Jahre
+          </dd>
+        </div>
+      </dl>
+    </div>
+
+    <ProvenanceFooter
+      client:load
+      lang="de"
+      source="mempool.space + WhatToMine (BTC Difficulty #922371)"
+      fetchedAtIso={fixtureFetchedAt}
+      sourceUpdatedAtIso={fixtureFetchedAt}
+      blockHeight={922371}
+      snapshotId={`solo-${entry.slug}-922371-de`}
+      initialStatus="fresh"
+      freshTtlSec={180}
+      staleMaxSec={600}
+    />
+  </article>
+</BaseLayout>
