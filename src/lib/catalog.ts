@@ -634,7 +634,7 @@ export async function getOffersForMiner(
         scraped_at,
         source,
         is_active,
-        vendors!inner(id, name, domain, country, status, affiliate_program_id)
+        vendors!inner(id, name, domain, country, status, verified_at, affiliate_program_id)
       `
       )
       .eq('miner_id', miner.id)
@@ -651,7 +651,7 @@ export async function getOffersForMiner(
   const offers: Array<OfferWithMonetization & { _usdSort: number }> = [];
 
   for (const row of data ?? []) {
-    if (isOfferStale48h(row.scraped_at)) continue;
+    if (row.source === 'scrape' && isOfferStale48h(row.scraped_at)) continue;
     const vendor = Array.isArray(row.vendors) ? row.vendors[0] : row.vendors;
     if (!vendor || !['listed', 'verified'].includes(vendor.status)) continue;
 
@@ -668,6 +668,7 @@ export async function getOffersForMiner(
             domain: vendor.domain ?? undefined,
             status: 'legit',
             badge_key: 'legit',
+            verified_at: vendor.verified_at ?? undefined,
             evidence_urls: [vendor.domain ? `https://${vendor.domain}` : row.url],
           }
         : null;
@@ -684,6 +685,7 @@ export async function getOffersForMiner(
       scraped_at: row.scraped_at,
       source: row.source,
       vendor_status: vendor.status,
+      vendor_verified_at: vendor.verified_at ?? null,
       is_sponsored: false,
       is_affiliate: Boolean(vendor.affiliate_program_id),
       landed_cost_profile: {

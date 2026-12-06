@@ -138,15 +138,50 @@ const PriceComparison: React.FC<PriceComparisonProps> = ({
                   {badge.badgeLabel}
                 </span>
               ) : badge.effectiveStatus === 'legit' ? (
-                <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-                  {lang === 'de' ? 'von uns verifiziert' : 'Verified by us'}
-                </span>
+                <a
+                  href={lang === 'de' ? '/de/methodik' : '/methodology'}
+                  className="px-2 py-0.5 rounded-full text-xs font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 transition-colors"
+                >
+                  {lang === 'de'
+                    ? `Von uns verifiziert${
+                        offer.vendor_verified_at
+                          ? ` am ${new Date(offer.vendor_verified_at).toISOString().slice(0, 10)}`
+                          : ''
+                      }`
+                    : `Verified by us${
+                        offer.vendor_verified_at
+                          ? ` on ${new Date(offer.vendor_verified_at).toISOString().slice(0, 10)}`
+                          : ''
+                      }`}
+                </a>
               ) : (
                 <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-slate-800 text-slate-300 border border-slate-700">
                   {lang === 'de' ? 'nicht verifiziert' : 'Not verified'}
                 </span>
               )}
             </div>
+
+            {badge.effectiveStatus === 'legit' && (
+              <p className="text-[11px] text-slate-400">
+                {lang === 'de' ? (
+                  <>
+                    Hinweis: Verifizierung bestätigt unsere Domain- und Firmenprüfung gemäß{' '}
+                    <a href="/de/methodik" className="text-emerald-400 underline">
+                      Methodik
+                    </a>
+                    , stellt aber ausdrücklich keine Liefer- oder Treuhandgarantie dar.
+                  </>
+                ) : (
+                  <>
+                    Note: Verification reflects domain and entity checks under our{' '}
+                    <a href="/methodology" className="text-emerald-400 underline">
+                      methodology
+                    </a>{' '}
+                    and is strictly not a delivery or escrow guarantee.
+                  </>
+                )}
+              </p>
+            )}
 
             {/* Price Display ("Price on request" when price is null) */}
             <div className="text-lg font-bold font-mono tabular-nums text-slate-100">

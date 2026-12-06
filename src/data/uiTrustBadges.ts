@@ -254,6 +254,7 @@ export interface OfferWithMonetization {
   scraped_at?: string;
   source?: 'scrape' | 'feed' | 'manual' | 'api' | string;
   vendor_status?: 'listed' | 'verified' | string;
+  vendor_verified_at?: string | null;
   delivery_days?: number | null;
   officialManufacturerUrl?: string;
   landed_cost_profile?: {
