@@ -89,6 +89,22 @@ CREATE INDEX IF NOT EXISTS idx_merchant_verifications_vendor ON public.merchant_
 CREATE INDEX IF NOT EXISTS idx_merchant_verifications_status ON public.merchant_verifications (status, submitted_at DESC);
 
 -- 6. Helper Functions & Self-Escalation Guard Trigger
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+BEGIN
+  RETURN COALESCE(
+    (auth.jwt() ->> 'role' = 'admin')
+    OR (auth.jwt() -> 'app_metadata' ->> 'role' = 'admin'),
+    false
+  );
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.user_owns_merchant(target_merchant_id UUID)
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -144,7 +160,7 @@ SET search_path = public, auth
 AS $$
 BEGIN
   -- Block authenticated non-admin users from altering admin/verified/claim-locked fields
-  IF auth.uid() IS NOT NULL AND NOT public.is_admin() THEN
+  IF auth.uid() IS NOT NULL AND NOT COALESCE(public.is_admin(), false) THEN
     IF NEW.verification_status IS DISTINCT FROM OLD.verification_status
        OR NEW.verified_at IS DISTINCT FROM OLD.verified_at
        OR NEW.verified_by IS DISTINCT FROM OLD.verified_by

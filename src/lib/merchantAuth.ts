@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient, type User } from '@supabase/supabase
 import type { AstroCookies } from 'astro';
 import {
   assertSupabaseUrlConfigured,
-  assertSupabaseAnonKeyConfigured,
+  resolveSupabaseAnonKey,
   createSupabaseClient,
   createSupabaseServiceClient,
 } from '@/lib/supabase';
@@ -44,7 +44,10 @@ export function createUserScopedSupabaseClient(
   runtimeEnv?: Record<string, unknown>
 ): SupabaseClient {
   const url = assertSupabaseUrlConfigured(runtimeEnv);
-  const anonKey = assertSupabaseAnonKeyConfigured(runtimeEnv);
+  const anonKey = resolveSupabaseAnonKey(runtimeEnv);
+  if (!anonKey) {
+    throw new Error('Missing required environment variable: PUBLIC_SUPABASE_ANON_KEY');
+  }
   return createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
