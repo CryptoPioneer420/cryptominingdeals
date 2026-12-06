@@ -1,0 +1,139 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { resolveMerchantSession } from '@/lib/merchantAuth';
+
+export const prerender = false;
+
+const session = await resolveMerchantSession({
+  cookies: Astro.cookies,
+  request: Astro.request,
+  runtimeEnv: Astro.locals?.runtime?.env,
+});
+if (session) {
+  return Astro.redirect('/merchant/dashboard', 302);
+}
+---
+
+<BaseLayout
+  title="Merchant Registration | CryptoMiningDeals"
+  description="Create a merchant account to claim a vendor profile, submit business verification, and publish offers."
+  lang="en"
+  noindex={true}
+>
+  <section class="max-w-lg mx-auto my-10 bg-[#111827] border border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6">
+    <div>
+      <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">
+        Merchant Onboarding
+      </span>
+      <h1 class="text-2xl font-bold text-slate-100 mt-1">Register Vendor Account</h1>
+      <p class="text-xs text-slate-400 mt-1">
+        Accounts require email confirmation, domain ownership verification, and manual compliance review before showing a Verified badge.
+      </p>
+    </div>
+
+    <form id="merchant-register-form" class="space-y-4">
+      <div>
+        <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Company Legal Name *</label>
+        <input
+          type="text"
+          name="companyName"
+          required
+          minlength={2}
+          placeholder="Example Mining Hardware GmbH"
+          class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-slate-700 text-slate-100 text-sm"
+        />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Website</label>
+          <input
+            type="url"
+            name="website"
+            placeholder="https://example-vendor.com"
+            class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-slate-700 text-slate-100 text-sm"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Country</label>
+          <input
+            type="text"
+            name="country"
+            placeholder="DE"
+            class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-slate-700 text-slate-100 text-sm"
+          />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Business Email *</label>
+        <input
+          type="email"
+          name="email"
+          required
+          autocomplete="email"
+          placeholder="team@example-vendor.com"
+          class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-slate-700 text-slate-100 text-sm"
+        />
+      </div>
+      <div>
+        <label class="block text-xs font-mono uppercase text-slate-400 mb-1">Password (min. 8 chars) *</label>
+        <input
+          type="password"
+          name="password"
+          required
+          minlength={8}
+          autocomplete="new-password"
+          class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-slate-700 text-slate-100 text-sm"
+        />
+      </div>
+      <div id="reg-msg" class="text-xs font-mono hidden p-3 rounded-lg border"></div>
+      <button
+        type="submit"
+        class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors cursor-pointer"
+      >
+        Create Merchant Account →
+      </button>
+    </form>
+
+    <div class="pt-4 border-t border-slate-800 text-xs font-mono text-slate-400 text-center">
+      Already registered?{' '}
+      <a href="/merchant/login" class="text-emerald-400 hover:underline">Sign In</a>
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  document.getElementById('merchant-register-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const msg = document.getElementById('reg-msg');
+    const data = new FormData(form);
+    const res = await fetch('/api/merchant/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'register',
+        companyName: String(data.get('companyName') || ''),
+        website: String(data.get('website') || ''),
+        country: String(data.get('country') || ''),
+        email: String(data.get('email') || ''),
+        password: String(data.get('password') || ''),
+      }),
+    });
+    const out = await res.json();
+    if (!res.ok || !out.ok) {
+      if (msg) {
+        msg.textContent = out.error || 'Registration failed';
+        msg.className = 'text-xs font-mono p-3 rounded-lg border border-rose-500/40 bg-rose-950/30 text-rose-300';
+      }
+      return;
+    }
+    if (out.requiresEmailVerification) {
+      if (msg) {
+        msg.textContent = 'Check your inbox to verify your email address before logging in.';
+        msg.className = 'text-xs font-mono p-3 rounded-lg border border-emerald-500/40 bg-emerald-950/30 text-emerald-300';
+      }
+    } else {
+      window.location.href = '/merchant/dashboard';
+    }
+  });
+</script>
