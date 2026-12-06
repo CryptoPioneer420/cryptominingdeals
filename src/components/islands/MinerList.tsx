@@ -539,11 +539,27 @@ const MinerList: React.FC<MinerListProps> = ({
                           )}
                         </td>
                         <td className="p-4 text-right font-mono tabular-nums text-slate-300">
-                          {miner.profitResult.roiDays === null ? (
-                            <span className="text-slate-500">—</span>
-                          ) : (
-                            `${Math.ceil(miner.profitResult.roiDays)} ${t('days').toLowerCase()}`
+                          {miner.price > 0 && (
+                            <div className="text-xs font-bold text-slate-100">
+                              {uiLang === 'de' ? 'ab ' : 'from '}
+                              {formatCurrency(
+                                miner.price *
+                                  (activeCurrency === 'USD'
+                                    ? 1
+                                    : oracleSnapshot?.fxRates?.[activeCurrency] ?? 1),
+                                activeCurrency === 'USD' || oracleSnapshot?.fxRates?.[activeCurrency]
+                                  ? activeCurrency
+                                  : 'USD'
+                              )}
+                            </div>
                           )}
+                          <div className={miner.price > 0 ? 'text-[11px] text-slate-400' : ''}>
+                            {miner.profitResult.roiDays === null ? (
+                              <span className="text-slate-500">—</span>
+                            ) : (
+                              `${Math.ceil(miner.profitResult.roiDays)} ${t('days').toLowerCase()}`
+                            )}
+                          </div>
                         </td>
                       </>
                     )}

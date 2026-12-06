@@ -157,7 +157,7 @@ const PriceComparison: React.FC<PriceComparisonProps> = ({
                 : 'Price on request'}
             </div>
 
-            {/* E.9: Mandatory Landed-Cost Metadata Pills */}
+            {/* E.9: Mandatory Landed-Cost Metadata Pills + Phase 3 Condition/Stock/Timestamp */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="px-2 py-0.5 rounded border border-slate-800 bg-slate-900 text-slate-300 font-mono">
                 Incoterm: {landedCostPills.incoterm}
@@ -168,6 +168,44 @@ const PriceComparison: React.FC<PriceComparisonProps> = ({
               <span className="px-2 py-0.5 rounded border border-slate-800 bg-slate-900 text-slate-300">
                 MwSt./VAT: {landedCostPills.vatStatus}
               </span>
+              {offer.condition && (
+                <span className="px-2 py-0.5 rounded border border-slate-800 bg-slate-900 text-slate-300">
+                  {offer.condition === 'new'
+                    ? lang === 'de'
+                      ? 'Neu'
+                      : 'New'
+                    : offer.condition === 'used'
+                    ? lang === 'de'
+                      ? 'Gebraucht'
+                      : 'Used'
+                    : 'Refurbished'}
+                </span>
+              )}
+              {offer.stock && (
+                <span className="px-2 py-0.5 rounded border border-slate-800 bg-slate-900 text-slate-300">
+                  {offer.stock === 'in_stock'
+                    ? lang === 'de'
+                      ? 'Auf Lager'
+                      : 'In stock'
+                    : offer.stock === 'preorder'
+                    ? lang === 'de'
+                      ? 'Vorbestellung'
+                      : 'Pre-order'
+                    : offer.stock === 'out_of_stock'
+                    ? lang === 'de'
+                      ? 'Ausverkauft'
+                      : 'Out of stock'
+                    : lang === 'de'
+                    ? 'Lager unbekannt'
+                    : 'Stock unknown'}
+                </span>
+              )}
+              {offer.scraped_at && (
+                <span className="px-2 py-0.5 rounded border border-slate-800 bg-slate-950 text-slate-400 font-mono">
+                  {lang === 'de' ? 'Stand:' : 'Updated:'}{' '}
+                  {new Date(offer.scraped_at).toISOString().slice(0, 16).replace('T', ' ')} UTC
+                </span>
+              )}
             </div>
           </div>
 
@@ -176,7 +214,11 @@ const PriceComparison: React.FC<PriceComparisonProps> = ({
             {presentation.allowOutboundLink && presentation.outboundHref ? (
               <>
                 <a
-                  href={presentation.outboundHref}
+                  href={
+                    /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(offer.id)
+                      ? `/go/${encodeURIComponent(offer.id)}`
+                      : presentation.outboundHref
+                  }
                   target="_blank"
                   rel={
                     presentation.isAffiliateActive

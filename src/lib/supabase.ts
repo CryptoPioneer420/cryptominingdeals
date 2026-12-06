@@ -60,6 +60,21 @@ export function createSupabaseClient(runtimeEnv?: Record<string, unknown>): Supa
   return createClient(supabaseUrl, supabaseAnonKey);
 }
 
+export function createSupabaseServiceClient(runtimeEnv?: Record<string, unknown>): SupabaseClient {
+  const supabaseUrl = assertSupabaseUrlConfigured(runtimeEnv);
+  const serviceRoleKey = readEnvValue('SUPABASE_SERVICE_ROLE_KEY', runtimeEnv);
+
+  if (!serviceRoleKey) {
+    throw new Error(
+      'Missing required environment variable: SUPABASE_SERVICE_ROLE_KEY must be set for admin/write operations.'
+    );
+  }
+
+  return createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false },
+  });
+}
+
 let cachedClient: SupabaseClient | null = null;
 
 function getDefaultSupabaseClient(): SupabaseClient {

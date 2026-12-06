@@ -47,7 +47,7 @@ if (!miner) {
 
 const oracleSnapshot = !isNotFound ? await getLatestOracleSnapshot(runtimeEnv) : null;
 const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
-const offers = miner ? getOffersForMiner(miner) : [];
+const offers = miner ? await getOffersForMiner(miner, runtimeEnv) : [];
 const siteOrigin = Astro.site?.origin ?? 'https://cryptominingdeals.com';
 const canonicalUrl = `${siteOrigin}/de/miners/${brand}/${slug}`;
 
