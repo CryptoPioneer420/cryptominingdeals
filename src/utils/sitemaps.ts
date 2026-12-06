@@ -117,6 +117,7 @@ export async function generateSitemapHubsXml(
     renderBilingualUrlPair(origin, '/investment-calculator', '0.9', 'daily'),
     renderBilingualUrlPair(origin, '/hosting', '0.9', 'daily'),
     renderBilingualUrlPair(origin, '/solo-mining', '0.9', 'daily'),
+    renderBilingualUrlPair(origin, '/zcash-mining', '0.9', 'daily'),
     renderBilingualUrlPair(origin, '/imprint', '0.5', 'monthly', '/de/impressum'),
     renderBilingualUrlPair(origin, '/privacy', '0.5', 'monthly', '/de/datenschutz'),
     renderBilingualUrlPair(

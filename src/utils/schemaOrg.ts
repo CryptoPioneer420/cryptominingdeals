@@ -124,3 +124,28 @@ export function buildBreadcrumbListJsonLd(
     }),
   };
 }
+
+export interface FaqSchemaItem {
+  question: string;
+  answer: string;
+}
+
+export function buildFaqPageJsonLd(
+  items: readonly FaqSchemaItem[]
+): Record<string, unknown> | null {
+  const valid = items.filter((i) => i.question.trim() && i.answer.trim());
+  if (valid.length === 0) return null;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: valid.map((item) => ({
+      '@type': 'Question',
+      name: item.question.trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer.trim(),
+      },
+    })),
+  };
+}
