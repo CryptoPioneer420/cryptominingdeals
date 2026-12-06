@@ -1,4 +1,15 @@
 ---
+import '@fontsource/plus-jakarta-sans/400.css';
+import '@fontsource/plus-jakarta-sans/500.css';
+import '@fontsource/plus-jakarta-sans/600.css';
+import '@fontsource/plus-jakarta-sans/700.css';
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/600.css';
+import '@fontsource/space-grotesk/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/jetbrains-mono/600.css';
+import '@fontsource/jetbrains-mono/700.css';
 import '@/styles/global.css';
 import {
   PRODUCTION_RELEASE,
@@ -114,13 +125,7 @@ const isScamActive = cleanPath.startsWith('/scam-protection');
     <meta property="og:url" content={resolvedCanonical} />
     <meta property="og:locale" content={lang === 'de' ? 'de_DE' : 'en_US'} />
 
-    <!-- Variant 3 Fonts: Plus Jakarta Sans + Space Grotesk + JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Self-hosted Fonts via @fontsource (Plus Jakarta Sans, Space Grotesk, JetBrains Mono; font-display: swap) -->
 
     <!-- Instant Theme Hydrator (Default: Nordic Birch Light, toggleable to Deep Fjord Night Dark) -->
     <script is:inline>
