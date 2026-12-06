@@ -16,7 +16,8 @@
     "scripts:download-images": "tsx scripts/download-images.ts",
     "scripts:upload-cloudinary": "tsx scripts/upload-to-cloudinary.ts",
     "scripts:normalize-csv": "tsx scripts/normalize-csv.ts",
-    "scripts:import-supabase": "tsx scripts/import-to-supabase.ts"
+    "scripts:import-supabase": "tsx scripts/import-to-supabase.ts",
+    "scripts:import-catalog-v2": "tsx scripts/import-catalog-v2.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^12.6.0",

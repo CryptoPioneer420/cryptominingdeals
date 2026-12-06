@@ -1,0 +1,284 @@
+{
+  "generatedAt": "2026-12-06T16:34:04.841Z",
+  "sourceFile": "scripts/normalized-data-v2.json",
+  "totalInputRecords": 457,
+  "importedMinersCount": 457,
+  "uniqueIdsCount": 457,
+  "duplicateIdsAfterImport": 0,
+  "uniqueBrandModelSlugsCount": 457,
+  "duplicateSlugsAfterImport": 0,
+  "algorithmsCount": 25,
+  "minerCoinsLinksCount": 2432,
+  "vendorLinksCount": 1729,
+  "idRenamesCount": 31,
+  "idRenames": [
+    {
+      "oldId": "elphapex-dg2",
+      "newId": "elphapex-dg2-plus",
+      "fullName": "ElphaPex DG2+",
+      "brandSlug": "elphapex",
+      "modelSlug": "dg2-plus"
+    },
+    {
+      "oldId": "microbt-whatsminer-m63s",
+      "newId": "microbt-whatsminer-m63s-plus",
+      "fullName": "MicroBT WhatsMiner M63S+",
+      "brandSlug": "microbt",
+      "modelSlug": "whatsminer-m63s-plus"
+    },
+    {
+      "oldId": "ibelink-bm-s3",
+      "newId": "ibelink-bm-s3-plus",
+      "fullName": "iBeLink BM-S3+",
+      "brandSlug": "ibelink",
+      "modelSlug": "bm-s3-plus"
+    },
+    {
+      "oldId": "microbt-whatsminer-m66s",
+      "newId": "microbt-whatsminer-m66s-plus-plus",
+      "fullName": "MicroBT WhatsMiner M66S++",
+      "brandSlug": "microbt",
+      "modelSlug": "whatsminer-m66s-plus-plus"
+    },
+    {
+      "oldId": "microbt-whatsminer-m60s",
+      "newId": "microbt-whatsminer-m60s-plus-plus",
+      "fullName": "MicroBT WhatsMiner M60S++",
+      "brandSlug": "microbt",
+      "modelSlug": "whatsminer-m60s-plus-plus"
+    },
+    {
+      "oldId": "microbt-whatsminer-m60s",
+      "newId": "microbt-whatsminer-m60s-plus",
+      "fullName": "MicroBT WhatsMiner M60S+",
+      "brandSlug": "microbt",
+      "modelSlug": "whatsminer-m60s-plus"
+    },
+    {
+      "oldId": "elphapex-dg1",
+      "newId": "elphapex-dg1-plus",
+      "fullName": "ElphaPex DG1+",
+      "brandSlug": "elphapex",
+      "modelSlug": "dg1-plus"
+    },
+    {
+      "oldId": "microbt-whatsminer-m63s",
+      "newId": "microbt-whatsminer-m63s-plus-plus",
+      "fullName": "MicroBT WhatsMiner M63S++",
+      "brandSlug": "microbt",
+      "modelSlug": "whatsminer-m63s-plus-plus"
+    },
+    {
+      "oldId": "microbt-whatsminer-m66s",
+      "newId": "microbt-whatsminer-m66s-plus",
+      "fullName": "MicroBT WhatsMiner M66S+",
+      "brandSlug": "microbt",
+      "modelSlug": "whatsminer-m66s-plus"
+    },
+    {
+      "oldId": "nerdminer-nerdqaxe",
+      "newId": "nerdminer-nerdqaxe-plus",
+      "fullName": "NerdMiner NerdQaxe+",
+      "brandSlug": "nerdminer",
+      "modelSlug": "nerdqaxe-plus"
+    },
+    {
+      "oldId": "baikal-bk-n",
+      "newId": "baikal-bk-n-plus",
+      "fullName": "Baikal BK-N+",
+      "brandSlug": "baikal",
+      "modelSlug": "bk-n-plus"
+    },
+    {
+      "oldId": "nerdminer-nerdqaxe",
+      "newId": "nerdminer-nerdqaxe-plus-plus",
+      "fullName": "NerdMiner NerdQaxe++",
+      "brandSlug": "nerdminer",
+      "modelSlug": "nerdqaxe-plus-plus"
+    },
+    {
+      "oldId": "innosilicon-a8-cryptomaster",
+      "newId": "innosilicon-a8-plus-cryptomaster",
+      "fullName": "Innosilicon A8+ CryptoMaster",
+      "brandSlug": "innosilicon",
+      "modelSlug": "a8-plus-cryptomaster"
+    },
+    {
+      "oldId": "innosilicon-a6-ltcmaster",
+      "newId": "innosilicon-a6-plus-ltcmaster",
+      "fullName": "Innosilicon A6+ LTCMaster",
+      "brandSlug": "innosilicon",
+      "modelSlug": "a6-plus-ltcmaster"
+    },
+    {
+      "oldId": "microbt-whatsminer-m30s",
+      "newId": "microbt-whatsminer-m30s-plus-plus",
+      "fullName": "MicroBT Whatsminer M30S++",
+      "brandSlug": "microbt",
+      "modelSlug": "whatsminer-m30s-plus-plus"
+    },
+    {
+      "oldId": "ebang-ebit-e11",
+      "newId": "ebang-ebit-e11-plus-plus",
+      "fullName": "Ebang Ebit E11++",
+      "brandSlug": "ebang",
+      "modelSlug": "ebit-e11-plus-plus"
+    },
+    {
+      "oldId": "microbt-whatsminer-m30s",
+      "newId": "microbt-whatsminer-m30s-plus",
+      "fullName": "MicroBT Whatsminer M30S+",
+      "brandSlug": "microbt",
+      "modelSlug": "whatsminer-m30s-plus"
+    },
+    {
+      "oldId": "ebang-ebit-e9",
+      "newId": "ebang-ebit-e9-plus",
+      "fullName": "Ebang Ebit E9+",
+      "brandSlug": "ebang",
+      "modelSlug": "ebit-e9-plus"
+    },
+    {
+      "oldId": "dayun-zig-z1",
+      "newId": "dayun-zig-z1-plus",
+      "fullName": "Dayun Zig Z1+",
+      "brandSlug": "dayun",
+      "modelSlug": "zig-z1-plus"
+    },
+    {
+      "oldId": "innosilicon-d9-decredmaster",
+      "newId": "innosilicon-d9-plus-decredmaster",
+      "fullName": "Innosilicon D9+ DecredMaster",
+      "brandSlug": "innosilicon",
+      "modelSlug": "d9-plus-decredmaster"
+    },
+    {
+      "oldId": "innosilicon-a9-zmaster",
+      "newId": "innosilicon-a9-plus-zmaster",
+      "fullName": "Innosilicon A9+ ZMaster",
+      "brandSlug": "innosilicon",
+      "modelSlug": "a9-plus-zmaster"
+    },
+    {
+      "oldId": "innosilicon-a5-dashmaster",
+      "newId": "innosilicon-a5-plus-dashmaster",
+      "fullName": "Innosilicon A5+ DashMaster",
+      "brandSlug": "innosilicon",
+      "modelSlug": "a5-plus-dashmaster"
+    },
+    {
+      "oldId": "strongu-stu-u1",
+      "newId": "strongu-stu-u1-plus-plus",
+      "fullName": "StrongU STU-U1++",
+      "brandSlug": "strongu",
+      "modelSlug": "stu-u1-plus-plus"
+    },
+    {
+      "oldId": "ebang-ebit-e12",
+      "newId": "ebang-ebit-e12-plus",
+      "fullName": "Ebang Ebit E12+",
+      "brandSlug": "ebang",
+      "modelSlug": "ebit-e12-plus"
+    },
+    {
+      "oldId": "innosilicon-a9-zmaster",
+      "newId": "innosilicon-a9-plus-plus-zmaster",
+      "fullName": "Innosilicon A9++ ZMaster",
+      "brandSlug": "innosilicon",
+      "modelSlug": "a9-plus-plus-zmaster"
+    },
+    {
+      "oldId": "microbt-whatsminer-m31s",
+      "newId": "microbt-whatsminer-m31s-plus",
+      "fullName": "MicroBT Whatsminer M31S+",
+      "brandSlug": "microbt",
+      "modelSlug": "whatsminer-m31s-plus"
+    },
+    {
+      "oldId": "strongu-stu-u1",
+      "newId": "strongu-stu-u1-plus",
+      "fullName": "StrongU STU-U1+",
+      "brandSlug": "strongu",
+      "modelSlug": "stu-u1-plus"
+    },
+    {
+      "oldId": "bitfily-snow-panther-b1",
+      "newId": "bitfily-snow-panther-b1-plus",
+      "fullName": "Bitfily Snow Panther B1+",
+      "brandSlug": "bitfily",
+      "modelSlug": "snow-panther-b1-plus"
+    },
+    {
+      "oldId": "ebang-ebit-e11",
+      "newId": "ebang-ebit-e11-plus",
+      "fullName": "Ebang Ebit E11+",
+      "brandSlug": "ebang",
+      "modelSlug": "ebit-e11-plus"
+    },
+    {
+      "oldId": "dragonball-miner-ks6-pro",
+      "newId": "dragonball-miner-ks6-pro-plus",
+      "fullName": "DragonBall Miner KS6 Pro+",
+      "brandSlug": "dragonball-miner",
+      "modelSlug": "ks6-pro-plus"
+    },
+    {
+      "oldId": "ibelink-bm-k1",
+      "newId": "ibelink-bm-k1-plus",
+      "fullName": "iBeLink BM-K1+",
+      "brandSlug": "ibelink",
+      "modelSlug": "bm-k1-plus"
+    }
+  ],
+  "equihashUnitFixesCount": 8,
+  "equihashUnitFixes": [
+    {
+      "id": "bitmain-antminer-z9-mini",
+      "fullName": "Bitmain Antminer Z9 Mini",
+      "oldUnit": "kh/s",
+      "newUnit": "kSol/s"
+    },
+    {
+      "id": "bitmain-antminer-z15",
+      "fullName": "Bitmain Antminer Z15",
+      "oldUnit": "kh/s",
+      "newUnit": "kSol/s"
+    },
+    {
+      "id": "bitmain-antminer-z15-pro",
+      "fullName": "Bitmain Antminer Z15 Pro",
+      "oldUnit": "kh/s",
+      "newUnit": "kSol/s"
+    },
+    {
+      "id": "innosilicon-a9-zmaster",
+      "fullName": "Innosilicon A9 ZMaster",
+      "oldUnit": "kh/s",
+      "newUnit": "kSol/s"
+    },
+    {
+      "id": "bitmain-antminer-z9",
+      "fullName": "Bitmain Antminer Z9",
+      "oldUnit": "kh/s",
+      "newUnit": "kSol/s"
+    },
+    {
+      "id": "innosilicon-a9-plus-zmaster",
+      "fullName": "Innosilicon A9+ ZMaster",
+      "oldUnit": "kh/s",
+      "newUnit": "kSol/s"
+    },
+    {
+      "id": "innosilicon-a9-plus-plus-zmaster",
+      "fullName": "Innosilicon A9++ ZMaster",
+      "oldUnit": "kh/s",
+      "newUnit": "kSol/s"
+    },
+    {
+      "id": "bitmain-antminer-z11",
+      "fullName": "Bitmain Antminer Z11",
+      "oldUnit": "kh/s",
+      "newUnit": "kSol/s"
+    }
+  ]
+}
