@@ -6,6 +6,7 @@ import {
   getTranslation,
   ROI_STATIONARY_LABEL,
 } from '@/utils';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import {
   calculateProfitability,
   toBaseHashrate,
@@ -68,6 +69,8 @@ const MinerList: React.FC<MinerListProps> = ({
 
   const [sortField, setSortField] = useState<SortField>('profit');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const PAGE_SIZE = 50;
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -202,6 +205,17 @@ const MinerList: React.FC<MinerListProps> = ({
     sortField,
     sortDirection,
   ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredMiners.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedMiners = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredMiners.slice(start, start + PAGE_SIZE);
+  }, [filteredMiners, safePage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, algoFilter, coinFilter, coolingFilterState, sortField, sortDirection]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -403,7 +417,7 @@ const MinerList: React.FC<MinerListProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
-              {filteredMiners.map((miner) => {
+              {paginatedMiners.map((miner) => {
                 const detailHref = getMinerDetailHref(miner, uiLang);
                 return (
                   <tr
@@ -432,9 +446,12 @@ const MinerList: React.FC<MinerListProps> = ({
                         <div className="turntable-stage w-12 h-12 rounded-lg bg-[#0B0F17] border border-slate-800/90 p-1.5 flex items-center justify-center flex-shrink-0">
                           {miner.imageUrl ? (
                             <img
-                              src={miner.imageUrl}
+                              src={optimizeCloudinaryUrl(miner.imageUrl, 96)}
                               alt={miner.name}
+                              width={40}
+                              height={40}
                               loading="lazy"
+                              decoding="async"
                               className="hover-turntable-360 max-h-full max-w-full object-contain"
                             />
                           ) : (
@@ -627,8 +644,33 @@ const MinerList: React.FC<MinerListProps> = ({
             </tbody>
           </table>
         </div>
-        <div className="px-4 py-2.5 bg-[#0B0F17] border-t border-slate-800/80 text-xs font-mono text-slate-400">
-          * {roiStationaryNote}
+        <div className="px-4 py-2.5 bg-[#0B0F17] border-t border-slate-800/80 text-xs font-mono text-slate-400 flex flex-wrap items-center justify-between gap-3">
+          <span>* {roiStationaryNote}</span>
+          {filteredMiners.length > PAGE_SIZE && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="px-2.5 py-1 rounded border border-slate-700 bg-slate-900 text-slate-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                {uiLang === 'de' ? 'Zurück' : 'Prev'}
+              </button>
+              <span className="tabular-nums text-slate-300">
+                {uiLang === 'de'
+                  ? `Seite ${safePage} / ${totalPages} (${filteredMiners.length} Modelle)`
+                  : `Page ${safePage} / ${totalPages} (${filteredMiners.length} models)`}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="px-2.5 py-1 rounded border border-slate-700 bg-slate-900 text-slate-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                {uiLang === 'de' ? 'Weiter' : 'Next'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

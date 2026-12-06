@@ -27,7 +27,7 @@ const [catalogMiners, oracleSnapshot] = await Promise.all([
     </nav>
 
     <InvestmentOptimizer
-      client:load
+      client:idle
       lang="en"
       catalogMiners={catalogMiners}
       oracleSnapshot={oracleSnapshot}
@@ -36,7 +36,7 @@ const [catalogMiners, oracleSnapshot] = await Promise.all([
     />
 
     <ProvenanceFooter
-      client:load
+      client:visible
       lang="en"
       source="Live Oracle Snapshot + F04 Catalog Specs"
       fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}

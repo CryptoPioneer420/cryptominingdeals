@@ -4,6 +4,7 @@ import Breadcrumbs from '@/components/astro/Breadcrumbs.astro';
 import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
 import { getMinersByBrandSlug, getLatestOracleSnapshot } from '@/lib/catalog';
 import { buildBreadcrumbListJsonLd } from '@/utils/schemaOrg';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import {
   isAlgorithmProfitLaneEnabled,
   ALTCOIN_PROFIT_DISABLED_NOTICE,
@@ -95,9 +96,12 @@ const breadcrumbJsonLd = !isNotFound
               >
                 {miner.imageUrl ? (
                   <img
-                    src={miner.imageUrl}
+                    src={optimizeCloudinaryUrl(miner.imageUrl, 96)}
                     alt={miner.name}
+                    width="144"
+                    height="144"
                     loading="lazy"
+                    decoding="async"
                     class="hover-turntable-360 max-h-36 w-auto object-contain"
                   />
                 ) : (
@@ -170,7 +174,7 @@ const breadcrumbJsonLd = !isNotFound
     </div>
 
     <ProvenanceFooter
-      client:load
+      client:visible
       lang="de"
       source="Supabase F04-Katalog + Live-Orakel-Snapshot"
       fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}

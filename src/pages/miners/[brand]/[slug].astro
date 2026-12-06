@@ -190,7 +190,7 @@ const formatInletTemp = (range?: [number, number]) => {
         <!-- Left: Studio Hardware Image Showcase (Interactive 360° Turntable) -->
         <div class="lg:col-span-4 flex flex-col">
           <ProductTurntableShowcase
-            client:load
+            client:idle
             imageUrl={miner.imageUrl}
             minerName={miner.name}
             cooling={miner.cooling}
@@ -322,7 +322,7 @@ const formatInletTemp = (range?: [number, number]) => {
       <div class="lg:col-span-7 space-y-8">
         <!-- 1. Interactive ROI & Profitability Simulator -->
         <Calculator
-          client:load
+          client:visible
           settings={defaultSettings}
           initialMiner={miner}
           oracleSnapshot={oracleSnapshot}
@@ -537,7 +537,7 @@ const formatInletTemp = (range?: [number, number]) => {
       <aside class="lg:col-span-5 space-y-6 lg:sticky lg:top-20">
         <!-- 1. Merchant Offer & Landed Cost Comparison -->
         <PriceComparison
-          client:load
+          client:visible
           minerId={miner.id}
           lang="en"
           offers={offers}
@@ -630,7 +630,7 @@ const formatInletTemp = (range?: [number, number]) => {
 
         <!-- 3. Data Provenance & Audit Footer -->
         <ProvenanceFooter
-          client:load
+          client:visible
           lang="en"
           source="mempool.space + litecoinspace + BlockCypher + CoinGecko + Frankfurter ECB"
           fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}

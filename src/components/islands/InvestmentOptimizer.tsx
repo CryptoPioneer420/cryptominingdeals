@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { Miner, CoolingType, Currency } from '@/types';
 import { formatCurrency, ROI_STATIONARY_LABEL } from '@/utils';
+import { optimizeCloudinaryUrl } from '@/utils/cloudinary';
 import {
   calculateProfitability,
   evaluateSnapshotFreshness,
@@ -515,8 +516,12 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
               <div className="w-14 h-14 rounded-xl bg-[#0B0F17] border border-slate-800 p-2 flex items-center justify-center">
                 {focusedMinerCandidate.miner.imageUrl ? (
                   <img
-                    src={focusedMinerCandidate.miner.imageUrl}
+                    src={optimizeCloudinaryUrl(focusedMinerCandidate.miner.imageUrl, 96)}
                     alt={focusedMinerCandidate.miner.name}
+                    width={48}
+                    height={48}
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-full max-w-full object-contain"
                   />
                 ) : (
@@ -686,8 +691,12 @@ const InvestmentOptimizer: React.FC<InvestmentOptimizerProps> = ({
                     <div className="w-16 h-16 rounded-xl bg-[#0B0F17] border border-slate-800 p-2 flex items-center justify-center flex-shrink-0">
                       {candidate.miner.imageUrl ? (
                         <img
-                          src={candidate.miner.imageUrl}
+                          src={optimizeCloudinaryUrl(candidate.miner.imageUrl, 96)}
                           alt={candidate.miner.name}
+                          width={48}
+                          height={48}
+                          loading="lazy"
+                          decoding="async"
                           className="hover-turntable-360 max-h-full max-w-full object-contain"
                         />
                       ) : (
