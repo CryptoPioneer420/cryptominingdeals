@@ -233,14 +233,14 @@ describe('Phase 1 Single Profitability Core (src/core/profitability.ts)', () => 
     expect(resEur.netProfitPerDay).toBeCloseTo(22.849392322911502, 8);
   });
 
-  it('5. Returns status="unsupported" for Equihash/ZEC and "unavailable" when snapshot is missing or >6h old', () => {
+  it('5. Returns status="unsupported" for zkSNARK/ALEO (Equihash/ZEC unlocked in Phase 6) and "unavailable" when snapshot is missing or >6h old', () => {
     const equihashBase = toBaseHashrate(420, 'kSol/s')!;
     expect(equihashBase).toBe(420_000);
 
     const unsupported = calculateProfitability({
-      algorithm: 'Equihash',
-      hashrateBase: equihashBase,
-      powerWatts: 1510,
+      algorithm: 'zkSNARK',
+      hashrateBase: 36e6,
+      powerWatts: 360,
       electricityPrice: { value: 0.08, currency: 'USD' },
       poolFeePct: 1.5,
       pueOverheadFactor: 0,

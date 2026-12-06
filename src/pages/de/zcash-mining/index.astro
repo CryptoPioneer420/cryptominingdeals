@@ -321,6 +321,15 @@ const zecHeight = oracleSnapshot?.zec?.blockHeight ?? null;
       </div>
     </section>
 
-    <ProvenanceFooter client:visible lang="de" oracleSnapshot={oracleSnapshot} />
+    <ProvenanceFooter
+      client:visible
+      lang="de"
+      source="CoinGecko + Kraken + Blockchair + 2Miners + Frankfurter ECB"
+      fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}
+      sourceUpdatedAtIso={oracleSnapshot?.sourceUpdatedAtIso ?? null}
+      blockHeight={zecHeight}
+      snapshotId={oracleSnapshot?.snapshotId ?? null}
+      initialStatus={oracleSnapshot?.zec?.difficulty ? 'fresh' : 'offline'}
+    />
   </article>
 </BaseLayout>

@@ -273,8 +273,9 @@ describe('Phase 1.6 & 1.7 Data Wiring, F04 457/457 Validation, Sitemaps & Stagin
         const zecMiner = await getMinerByBrandAndSlug('bitmain', 'antminer-z15');
         expect(zecMiner).toBeDefined();
         expect(zecMiner!.algorithm).toBe('Equihash');
+        // Test snapshot without zec oracle data -> unavailable (never unsupported)
         const zecEval = evaluateMinerSnapshotProfitability(zecMiner!, snapshot, 0.08, 'USD', 1.5);
-        expect(zecEval.status).toBe('unsupported');
+        expect(zecEval.status).toBe('unavailable');
         expect(zecEval.netProfitPerDay).toBeNull();
         expect(zecEval.breakEvenElectricityUsdPerKwh).toBeNull();
         expect(zecEval.roiDays).toBeNull();
