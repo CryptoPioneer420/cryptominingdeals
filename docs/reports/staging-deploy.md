@@ -1,6 +1,6 @@
 # Staging-Deploy- & Übergabebericht (`docs/reports/staging-deploy.md`)
 
-Stand: `2026-12-07 10:38 +02:00` · Aktiver Branch: `main` (`4db94f8` vor diesem Bericht) · `PRODUCTION_RELEASE=false` (kein Live-Publish).
+Stand: `2026-12-07 11:36 +02:00` · Aktiver Branch: `main` · Remote: `https://github.com/CryptoPioneer420/cryptominingdeals.git` · `PRODUCTION_RELEASE=false` (kein Live-Publish).
 
 ---
 
@@ -8,196 +8,141 @@ Stand: `2026-12-07 10:38 +02:00` · Aktiver Branch: `main` (`4db94f8` vor diesem
 
 | Kennzahl | Wert | Status |
 | --- | --- | --- |
-| **Commits gepusht** | `0` | Gestoppt in Schritt 0/3 (kein `origin` konfiguriert, Repo-Auswahl durch Betreiber nötig) |
-| **Branches gepusht** | `0` | Alle `10` lokalen Branches bereit zum Push nach Festlegung von `origin` |
-| **Verbleibende `{{TODO_LEGAL}}`** | `12` Treffer in `6` Dateien | Nur für die `4` nicht gelieferten Felder (E-Mail, Telefon, Director, Aufsichtsbehörde) |
-| **Migrationen angewendet** | `15` lokal / `0` Remote | Remote-Supabase-Projekt für `cryptominingdeals` existiert noch nicht |
-| **Tests (`npx vitest run`)** | `67` bestanden / `0` fehlgeschlagen | `10 / 10` Testdateien grün nach Oracle-Aktualisierung und nach Merge in `main` |
-| **Typecheck (`npm run typecheck`)** | `0` Fehler (`138` Dateien, `1` Hint) | Grün auf `security-hardening-e2e` vor Merge (`FormEvent`-Hint in `ProfitAlertModal.tsx:112`) |
-| **DB-Lint (`npx supabase db lint --local`)** | `0` Fehler | `No schema errors found` |
-| **Staging-URL** | *noch nicht erstellt* | Gestoppt bei Schritt 4.1 (kein Remote-Supabase-/Cloudflare-Pages-/Worker-Projekt angelegt) |
+| **Staging-URL (Cloudflare Pages)** | `https://cryptominingdeals.pages.dev` (Preview: `https://d86ed5d1.cryptominingdeals.pages.dev`) | **Live (`noindex, nofollow`)** |
+| **Remote-Supabase-Projekt** | `cryptominingdeals-staging` (`gudmsbiuvtgbkxofqwty`, Region `eu-west-1`) | **`ACTIVE_HEALTHY`** |
+| **Commits gepusht (`main`)** | `54` Commits auf `origin/main` (inkl. Abschlussbericht) | **Gepusht ohne `--force`** |
+| **Branches gepusht** | `10 / 10` Branches | **Alle auf `origin` (`CryptoPioneer420/cryptominingdeals`)** |
+| **Verbleibende `{{TODO_LEGAL}}`** | `4` Treffer in `4` Dateien | Nur **zuständige Aufsichtsbehörde** |
+| **Migrationen angewendet** | `15` lokal / `15` Remote | **`31 / 31` Tabellen mit aktivem RLS bestätigt** |
+| **Tests (`npx vitest run`)** | `67` bestanden / `0` fehlgeschlagen | `10 / 10` Testdateien grün |
+| **Typecheck (`npm run typecheck`)** | `0` Fehler (`138` Dateien, `1` Hint) | Grün |
+| **DB-Lint (`--local` & `--linked`)** | `0` Fehler | `No schema errors found` |
+| **Cron-Worker (`oracle-cron`, `vendor-scraper`)** | **Teilweise / blockiert** (`[code: 10072]`) | Skript `oracle-cron` hochgeladen + `3` Secrets gesetzt; **Cron-Schedules blockiert**, da `5/5` Free-Cron-Trigger im Cloudflare-Account belegt sind |
 
 ---
 
-## SCHRITT 0 – Code sichern
+## SCHRITT 0 – Code sichern & SCHRITT 3 – Push zu GitHub
 
-### Befund & Secret-Prüfung (erledigt)
+### Erledigt & Belege
 
-1. **`git remote -v`:** Keine Remotes konfiguriert (Ausgabe leer).
-2. **Secret-Scan (`git ls-files` & Historie):**
-   - Versionierte Env-Dateien: nur `.env.example` (ausschließlich Platzhalter wie `your-service-role-key`, `re_xxxxxxxxxxxx`). `.env.local` wurde nie getrackt (`git log --all --stat -- .env .env.local .env.production .dev.vars` ohne Treffer).
-   - Muster-Scan über alle Commits auf JWTs (`eyJ...`), Service-Role-Keys, CoinGecko-, Resend-, Stripe-, GitHub- oder AWS-Keys: **0 echte Secrets gefunden** (einziger Treffer von `SUPABASE_SERVICE_ROLE_KEY=` war der Platzhalter in `.env.example` aus Commit `0e6b70d`).
-3. **`gh auth status` & vorhandene GitHub-Repos:**
-   - Zwei authentifizierte Accounts in `gh`: `aitransitionrocks-lab` (aktiv, nutzt überwiegend `private` Repos) und `CryptoPioneer420` (Commit-Autor).
-   - Unter `CryptoPioneer420` existieren bereits zwei leere **öffentliche** Repos: `https://github.com/CryptoPioneer420/cryptominingdeals` (`private: false`, `size: 0`) und `https://github.com/CryptoPioneer420/CMD` (`private: false`, `size: 0`).
-
-### Beleg (Befehlsausgaben)
-
-```text
-=== GIT REMOTE ===
-(leer)
-
-=== SECRET SCAN: TRACKED ENV FILES ===
-.env.example
-
-=== HISTORY CHECK FOR .env.local ===
-(keine Treffer)
-
-=== HISTORY CHECK FOR REAL JWT/KEYS ===
-(keine Treffer)
-
-=== GH AUTH ===
-Logged in to github.com account aitransitionrocks-lab (active: true)
-Logged in to github.com account CryptoPioneer420 (active: false)
-```
-
-### Status & Stopp-Grund
-
-- **Gestoppt vor `git remote add origin` und `git push --all`:** Da die beiden gefundenen GitHub-Repos öffentlich (`private: false`) sind und zwei GitHub-Accounts vorliegen, darf nicht ohne ausdrückliche Freigabe entschieden werden, in welchen Account/welches Repo und mit welcher Sichtbarkeit (`private` vs. `public`) gepusht wird.
+1. **Secret-Scan vor Push:**
+   - `git ls-files | grep -i '\.env'` -> nur `.env.example` (keine `.env.local` in Git-Historie, `0` echte Keys/JWTs im Commit-Log).
+2. **Remote angelegt & alle `10` Branches gepusht:**
+   - `gh auth switch --user CryptoPioneer420 && gh auth setup-git`
+   - `git remote add origin https://github.com/CryptoPioneer420/cryptominingdeals.git`
+   - `git push -u origin --all` (ohne `--force`) -> anschließend `git push origin main` für Folge-Commits (`0c41bc2`, Abschlussbericht).
+3. **`git ls-remote --heads origin` (10 Branches bestätigt):**
+   - `main` (`348f784` -> `0c41bc2` -> Bericht-Commit), `phase-0-foundation` (`8ffc459`), `phase-1-data-core` (`dfc72e8`), `phase-2-legal-seo` (`4b02c6a`), `phase-3-vendor-prices` (`17b40ca`), `phase-4-launch` (`130fd1d`), `phase-5-affiliate` (`7f61e82`), `phase-6-zcash` (`b23d057`), `phase-7-merchant-dashboard` (`a6c077e`), `security-hardening-e2e` (`434abc0`).
 
 ---
 
 ## SCHRITT 1 – Impressum-Platzhalter ersetzen (E1)
 
-### Durchgeführte Änderungen (Commit `434abc0` auf `security-hardening-e2e`)
+### Erledigt (Commits `434abc0` & `348f784`)
 
-In allen `10` Rechts-, Methodik- und Bot-Seiten (EN + DE) wurden die vorhandenen Betreiberangaben eingetragen und `Draft status — pending legal review` bzw. `Entwurfsstand — vor Produktivschaltung juristisch zu prüfen` vermerkt (keine Rechtsberatung vorgetäuscht):
+Alle vom Betreiber gelieferten Angaben sind in den `10` Rechts-, Methodik- und Bot-Seiten (EN + DE) eingetragen; **Entwurfsstatus** bleibt ohne vorgetäuschte Rechtsberatung vermerkt:
 
 - **Firma:** `AC Zyra Partners Group ltd.`
-- **Anschrift:** `Anthypolochagou Georgiou M. Savva, 26, Shop 1–2, 8201 Paphos, Zypern` (bzw. `Cyprus`)
+- **Anschrift:** `Anthypolochagou Georgiou M. Savva, 26, Shop 1–2, 8201 Paphos, Zypern` (EN: `Cyprus`)
 - **Handelsregister-Nr.:** `HE478573 (Zypern)` / `HE478573 (Cyprus)`
 - **USt-IdNr.:** `CY60212842T`
+- **Vertretungsberechtigter Director:** `P. Marggraff`
+- **Kontakt-E-Mail:** `support(at)cryptominingdeals.com` (exakt so geschrieben; Telefonnummer gemäß Vorgabe entfernt)
 
-Betroffene Dateien (`11` insgesamt):
-- Vollständig ersetzt (`0` `{{TODO_LEGAL}}` verbleibend):
-  - `src/pages/affiliate-disclosure.astro`
-  - `src/pages/de/affiliate-offenlegung.astro`
-  - `src/pages/methodology.astro`
-  - `src/pages/de/methodik.astro`
-- Teilweise ersetzt (nur fehlende Pflichtangaben behalten `{{TODO_LEGAL}}`):
-  - `src/pages/imprint.astro` (`3`x `{{TODO_LEGAL}}`)
-  - `src/pages/de/impressum.astro` (`3`x `{{TODO_LEGAL}}`)
-  - `src/pages/privacy.astro` (`2`x `{{TODO_LEGAL}}`)
-  - `src/pages/de/datenschutz.astro` (`2`x `{{TODO_LEGAL}}`)
-  - `src/pages/bot.astro` (`1`x `{{TODO_LEGAL}}`)
-  - `src/pages/de/bot.astro` (`1`x `{{TODO_LEGAL}}`)
-- Test-Anpassung:
-  - `tests/phase2-legal-seo.test.ts`: Mindestanzahl von Dateien mit `{{TODO_LEGAL}}` von `>= 10` auf `>= 6` angepasst (da `4` Seiten nun vollständig befüllt sind und weiterhin `6` Dateien `PRODUCTION_RELEASE=true` blockieren).
+Vollständig ohne `{{TODO_LEGAL}}` (`6` Dateien): `affiliate-disclosure.astro`, `de/affiliate-offenlegung.astro`, `methodology.astro`, `de/methodik.astro`, `bot.astro`, `de/bot.astro`.
 
-### Verbleibende `{{TODO_LEGAL}}`-Stellen (`12` Treffer)
+### Verbleibende `{{TODO_LEGAL}}`-Stellen (`4` Treffer in `4` Dateien)
 
 ```text
-src/pages/bot.astro:38:        <p><strong>Feed / Opt-Out Contact (Email / Telephone):</strong> {'{{TODO_LEGAL}}'}</p>
-src/pages/privacy.astro:28:        <p><strong>Privacy Contact (Email / Telephone):</strong> {'{{TODO_LEGAL}}'}</p>
 src/pages/privacy.astro:63:        Competent Data Protection Supervisory Authority: {'{{TODO_LEGAL}}'} — Draft status pending legal review.
-src/pages/imprint.astro:29:        <p><strong>Authorized Representative (Director):</strong> {'{{TODO_LEGAL}}'}</p>
-src/pages/imprint.astro:30:        <p><strong>Email / Telephone Contact:</strong> {'{{TODO_LEGAL}}'}</p>
 src/pages/imprint.astro:32:        <p><strong>Competent Supervisory Authority:</strong> {'{{TODO_LEGAL}}'}</p>
-src/pages/de/bot.astro:39:        <p><strong>Kontakt für Feeds / Opt-Out (E-Mail / Telefon):</strong> {'{{TODO_LEGAL}}'}</p>
-src/pages/de/datenschutz.astro:28:        <p><strong>Datenschutz-Kontakt (E-Mail / Telefon):</strong> {'{{TODO_LEGAL}}'}</p>
 src/pages/de/datenschutz.astro:63:        Zuständige Datenschutz-Aufsichtsbehörde: {'{{TODO_LEGAL}}'} — Entwurfsstand vorbehaltlich juristischer Prüfung.
-src/pages/de/impressum.astro:29:        <p><strong>Vertretungsberechtigter Director:</strong> {'{{TODO_LEGAL}}'}</p>
-src/pages/de/impressum.astro:30:        <p><strong>Kontakt (E-Mail / Telefon):</strong> {'{{TODO_LEGAL}}'}</p>
 src/pages/de/impressum.astro:32:        <p><strong>Zuständige Aufsichtsbehörde:</strong> {'{{TODO_LEGAL}}'}</p>
 ```
 
+Hinweis: `tests/phase2-legal-seo.test.ts` prüft nun `matches.length >= 4` und bestätigt weiterhin, dass `PRODUCTION_RELEASE=true` durch die `4` verbliebenen `{{TODO_LEGAL}}` blockiert wird.
+
 ---
 
-## SCHRITT 3 – Oracle-Nachweis, Tests & Merge nach `main`
+## SCHRITT 3 – Oracle-Nachweis & Tests
 
-### 1. Einordnung des roten Tests `tests/phase16-staging.test.ts:322`
+1. **Roter Test `tests/phase16-staging.test.ts:322`:** Ursache war ein abgelaufener lokaler Oracle-Snapshot (`> 6h` alt). Nach Neulauf von `npx tsx scripts/run-oracle-snapshot.ts` (`live-cron-1796632594467`, `fresh`) bestand der Test sofort ohne Änderung des `6h`-Limits.
+2. **Ergebnisse vor und nach `348f784`:**
+   - `npx vitest run`: **`10 / 10` Dateien, `67 / 67` Tests bestanden, `0` fehlgeschlagen**.
+   - `npm run typecheck`: **`0` Fehler, `0` Warnungen, `1` Hint** (`138` Dateien).
+   - `npx supabase db lint --local` & `--linked`: **`No schema errors found`**.
 
-- Ursache des Fehlschlags am `2026-12-07 09:36 +02:00`: Der vorherige lokale Oracle-Snapshot (`2026-12-06 19:02:26 UTC`) war älter als `6` Stunden (`expired`). Dadurch blockiert der Fail-Closed-Guard alle Live-Rentabilitätsberechnungen, und `generateSitemapModelsXml` liefert folgerichtig `0` berechenbare Modelle (`expected 0 to be greater than 200`).
-- **Nachweis ohne Abschwächung von Test oder 6h-Limit:** Nach Ausführen von `npx tsx scripts/run-oracle-snapshot.ts` bestand `tests/phase16-staging.test.ts` sofort mit `12/12` Tests.
+---
 
-### 2. Belege (Befehlsausgaben)
+## SCHRITT 4 – Remote-Supabase & Cloudflare-Staging-Deploy
+
+### 4.1–4.2 Remote-Supabase (`gudmsbiuvtgbkxofqwty`)
 
 ```text
-=== [run-oracle-snapshot] Live Oracle Snapshot ===
-Mode:             LIVE_CRON
-Snapshot ID:      live-cron-1796632594467
-Freshness:        fresh
-Persisted to DB:  true
-Response SHA-256: fffc01023dc7fe09224f7ca82d6385f91a209bd179b74cae9d4b5b0151f38085
-BTC:  $48497 | D=145088938867954.3 | H=#979134 | R=3.125
-LTC:  $35.44 | D=81274247.8009229 | H=#3225759 | R=6.25
-DOGE: $0.050465 | D=37158532.53305804 | H=#6488358 | R=10000
-FX (frankfurter.dev (ECB)): {"USD":1,"EUR":0.92584,"GBP":0.77227,"CNY":6.6706}
+Creating project: cryptominingdeals-staging
+ref:    gudmsbiuvtgbkxofqwty
+region: eu-west-1
+status: ACTIVE_HEALTHY
 
-=== npx vitest run tests/phase16-staging.test.ts ===
-Test Files  1 passed (1)
-     Tests  12 passed (12)
+Finished supabase db push. (15 Migrationen: 00001_initial_schema.sql .. 20261206_enable_rls_alerts_quarantine.sql)
+supabase db lint --linked: No schema errors found
 
-=== npx vitest run (auf security-hardening-e2e) ===
-Test Files  10 passed (10)
-     Tests  67 passed (67)
+Remote Schema Dump Verification:
+- 31 Tabellen (CREATE TABLE IF NOT EXISTS "public".*)
+- 31 / 31 mit ALTER TABLE ... ENABLE ROW LEVEL SECURITY
 
-=== npm run typecheck ===
-Result (138 files): 0 errors, 0 warnings, 1 hint
-(Hint in src/components/islands/ProfitAlertModal.tsx:112: React.FormEvent deprecated)
-
-=== npx supabase db lint --local ===
-No schema errors found
+Remote Seed & Initial-Läufe:
+- import-catalog-v2.ts:    457 Modelle importiert (Unique IDs: 457, Duplicate slugs: 0, Equihash unit fixes: 8)
+- run-vendor-compliance.ts: 25 Händler geprüft (Scraping allowed: 16, Manual/Feed: 3, Blocked: 6)
+- run-vendor-scraper.ts:   vendorsAttempted=16, vendorsSucceeded=11, vendorsBlocked=5, offersFound=642, offersMatchedLive=113, offersQueued=194
+- run-oracle-snapshot.ts:  live-cron-1796635862943 (fresh, Persisted to DB: true)
 ```
 
-### 3. Merge nach `main` (erledigt) & Push (gestoppt)
+### 4.3 Secrets & Bindings (nur Namen, keine Werte)
 
-- `git checkout main && git merge --no-ff security-hardening-e2e -m "merge: integrate phases 4-7, security hardening, and E1 legal details into main"` -> Merge-Commit **`4db94f8`** (83 geänderte Dateien, Phasen 4–7, Security-Hardening und E1-Rechtsdaten in `main` integriert).
-- Geprüft auf `main`:
-  - `src/config/gates.ts`: `PRODUCTION_RELEASE = readBoolEnv('PRODUCTION_RELEASE', false)` (`false` unverändert).
-  - `npx vitest run` auf `main`: **`10/10` Testdateien, `67/67` Tests bestanden**.
-- **`git push origin main`:** Nicht ausgeführt, da `origin` in Schritt 0 noch offen ist.
+- **Cloudflare KV Namespace (`wrangler.jsonc`):** `cryptominingdeals-session` (Binding `SESSION`, ID `04043a80ada049f5acd1d30c5ab14a05`).
+- **Pages Secrets (`wrangler pages secret bulk` -> `cryptominingdeals`, `10` hochgeladen):**
+  `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PUBLIC_CLOUDINARY_CLOUD_NAME`, `PUBLIC_APP_URL`, `ADMIN_PREVIEW_SECRET` (per `openssl rand -hex 32`), `IP_SALT` (per `openssl rand -hex 32`), `PRODUCTION_RELEASE` (`false`), `PUBLIC_LIVE_PUBLISH` (`false`).
+- **Worker Secrets (`cryptominingdeals-oracle-cron`, `3` hochgeladen):**
+  `SUPABASE_URL`, `PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
+- **Noch nicht gesetzte optionale API-Keys:** `COINGECKO_API_KEY`, `RESEND_API_KEY`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 
----
+### 4.4 Pages-Deploy, Live-Verifikation & Cron-Blocker
 
-## SCHRITT 4 – Staging-Deploy (Status & fehlende Voraussetzungen)
+- **Pages Deploy:** `https://d86ed5d1.cryptominingdeals.pages.dev` -> Alias **`https://cryptominingdeals.pages.dev`** (`PRODUCTION_RELEASE=false`).
+- **Build-Prüfung:** `0` Referenzen auf `127.0.0.1:54321` oder `127.0.0.1:54331` in `./dist/`.
 
-### 4.1 Bestandsprüfung Cloudflare & Supabase (Stopp-Grund)
+```text
+Live-Checks auf https://cryptominingdeals.pages.dev (2026-12-07 09:35–09:36 UTC):
+- GET /robots.txt:             HTTP 200 | Disallow: / | X-Robots-Tag: noindex, nofollow
+- GET /sitemap-models.xml:     HTTP 200 | 484 <url>-Einträge (> 0)
+- GET /go/772b64e5-9839-...:   HTTP 302 -> https://bitarkminer.com/product/bitmain-antminer-s19j-xp-151th-s-3247w-bitcoin-miner/
+  -> Remote outbound_clicks:  2 Testklicks ohne IP gespeichert (country: "CY")
+- GET /merchant/login:         HTTP 200 | <title>Merchant Login | CryptoMiningDeals</title> | X-Robots-Tag: noindex, nofollow
+- GET /de/impressum:           HTTP 200 | AC Zyra Partners Group ltd., P. Marggraff, support(at)cryptominingdeals.com, {{TODO_LEGAL}}
+- GET /miners/bitmain/antminer-s19j-xp-151th: HTTP 200
 
-1. **Cloudflare (`npx wrangler`):**
-   - Eingeloggt als `info.marggraff@gmail.com`, Account-ID `040dc1e474d6767988c15b7eb222452c`.
-   - `npx wrangler pages project list`: Das Pages-Projekt **`cryptominingdeals` existiert noch nicht** (gelistet sind nur andere Projekte wie `zyra-partners`, `trnc-resale-hub`, etc.).
-   - `npx wrangler deployments list` für `cryptominingdeals-oracle-cron` und `cryptominingdeals-vendor-scraper`: **Beide Worker existieren noch nicht** (`code: 10007 — This Worker does not exist on your account`).
-2. **Supabase (`npx supabase`):**
-   - Eingeloggt in Org `Nordstopp` (`egzzrfualpvizsuyisfn`).
-   - `npx supabase projects list`: Nur das bestehende Projekt `nordstopp-app` (`gvrirlyqqwtywppudcvv`, West EU Ireland) existiert; **kein Remote-Supabase-Projekt für `cryptominingdeals` vorhanden**.
+Lighthouse-Stichprobe auf https://cryptominingdeals.pages.dev/miners/bitmain/antminer-s19j-xp-151th:
+- Performance:    90  (LCP 3.5 s, CLS 0.001)
+- Accessibility:  90
+- Best Practices: 92
+- SEO:            69  (isCrawlable = 0 durch Staging-noindex/robots.txt – erwartetes Verhalten!)
+```
 
-Gemäß Arbeitsregel („Lege keine kostenpflichtigen Ressourcen ohne meine Bestätigung an“) wurden **keine** neuen Supabase-Projekte, Pages-Projekte, KV-Namespaces oder Worker erstellt. Schritte 4.2 (Remote-Migrationen/Seed/RLS-Prüfung) und 4.4 (Live-Deploy + Staging-E2E/Lighthouse) konnten daher noch nicht ausgeführt werden.
-
-### 4.3 Benötigte Secrets & Konfigurationsvariablen (nur Namen, keine Werte)
-
-| Variable | Kategorie | Woher / Erstellung | Ziel (Pages / Worker) |
-| --- | --- | --- | --- |
-| `PUBLIC_SUPABASE_URL` | Öffentlich (Projekt-URL) | Vom neuen Remote-Supabase-Projekt | Pages + Beide Worker (als `SUPABASE_URL`) |
-| `PUBLIC_SUPABASE_ANON_KEY` | Öffentlich (Anon-Key) | Vom neuen Remote-Supabase-Projekt | Pages |
-| `SUPABASE_URL` | Server-Config | Identisch zu `PUBLIC_SUPABASE_URL` | Pages + `oracle-cron` + `vendor-scraper` |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Secret** (kritisch) | Vom neuen Remote-Supabase-Projekt | Pages + `oracle-cron` + `vendor-scraper` |
-| `COINGECKO_API_KEY` | **Secret** | Von CoinGecko (Demo/Pro Key) | `oracle-cron` (+ optional Pages) |
-| `CLOUDINARY_CLOUD_NAME` / `PUBLIC_CLOUDINARY_CLOUD_NAME` | Öffentlich | Bestehender Cloudinary-Account (`.env.local` prüfen / bestätigen) | Pages |
-| `CLOUDINARY_API_KEY` | **Secret** | Cloudinary Dashboard (nur nötig für Media-Upload-Skripte) | Lokal / CI |
-| `CLOUDINARY_API_SECRET` | **Secret** | Cloudinary Dashboard (nur nötig für Media-Upload-Skripte) | Lokal / CI |
-| `RESEND_API_KEY` | **Secret** | Resend Dashboard (für E-Mail-Versand / Merchant-Auth-Alerts) | Pages |
-| `ADMIN_PREVIEW_SECRET` | **Secret** | **Kann sicher generiert werden** (`openssl rand -hex 32`) | Pages (`wrangler pages secret put`) |
-| `IP_SALT` | **Secret** | **Kann sicher generiert werden** (`openssl rand -hex 32`) | Pages (`wrangler pages secret put`) |
-| `CLOUDFLARE_ACCOUNT_ID` | Account-ID | Bereits bekannt (`040dc1e474d6767988c15b7eb222452c`) | Lokal / CI |
-| `PUBLIC_APP_URL` | Staging-Config | Staging-Pages-URL (z. B. `https://cryptominingdeals.pages.dev`) | Pages |
-| `PRODUCTION_RELEASE` / `PUBLIC_LIVE_PUBLISH` | Gate-Flag | Für Staging fest auf `false` belassen (`noindex`) | Pages |
-| `LICENSE_GATE` / `ORACLE_POLLING_MODE` | Gate-Flag | Optional (`PASS_APPROVED` / `BUDGET_300S` nach API-Lizenzklärung für Cron) | `oracle-cron` / Pages |
-| KV Binding `SESSION` | Cloudflare Binding | Hinweis aus `astro check`: `@astrojs/cloudflare` erwartet optional KV-Binding `SESSION` in `wrangler.jsonc` bzw. Pages Settings | Pages |
+- **Blocker bei beiden Cron-Workern (`[code: 10072]`):**
+  - `cryptominingdeals-oracle-cron` (`workers/oracle-cron/wrangler.jsonc`, `*/10 * * * *`): Worker-Code hochgeladen (`787.94 KiB`), `3` Secrets gesetzt, aber Registrierung des Cron-Triggers schlug fehl:
+    `This account has reached the Workers Free limit of 5 cron triggers per account. Upgrade to Workers Paid to increase this limit to 1,000 [code: 10072]`.
+  - `cryptominingdeals-vendor-scraper` (`workers/vendor-scraper/wrangler.jsonc`, `0 */6 * * *`): Deploy aus demselben Grund nicht aktiviert (hätte den 6./7. Cron-Trigger benötigt).
+  - **Konsequenz:** Solange kein Cron-Trigger aktiv ist, läuft der Remote-Oracle-Snapshot nach `6` Stunden (`~15:31 UTC` / `17:31 +02:00` am `2026-12-07`) ab, sodass `sitemap-models.xml` dann wieder fail-closed `0` URLs ausliefert.
 
 ---
 
-## Was konkret von dir fehlt (Checkliste zur Fortsetzung)
+## Was jetzt noch offen ist / vom Betreiber entschieden werden muss
 
-1. **GitHub-Remote (Schritt 0 & 3):**
-   - Soll ein **neues privates Repo** unter `aitransitionrocks-lab` oder `CryptoPioneer420` angelegt werden, oder soll eines der bestehenden öffentlichen Repos (`CryptoPioneer420/cryptominingdeals` bzw. `CryptoPioneer420/CMD`, ggf. nach Umstellung auf `private`) verwendet werden?
-   - Gewünschte Repo-URL (SSH oder HTTPS) mitteilen oder direkt anlegen.
-2. **Fehlende 4 Impressums-/Datenschutz-Angaben (Schritt 1, `12` verbliebene `{{TODO_LEGAL}}`):**
-   - Vertretungsberechtigter **Director** von `AC Zyra Partners Group ltd.`
-   - **Kontakt-E-Mail** und **Telefonnummer** (für Impressum, Datenschutz & `/bot` Opt-Out)
-   - **Zuständige Aufsichtsbehörde** (z. B. zyprische Datenschutzbehörde / gewerbliche Aufsicht)
-3. **Remote-Supabase-Projekt anlegen & verknüpfen (Schritt 4.1–4.2):**
-   - In Supabase (Org `Nordstopp` oder eigene Org) ein Projekt `cryptominingdeals-staging` (Region z. B. `eu-west-1` / Frankfurt) anlegen und `project-ref`, `SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` bereitstellen (oder `supabase login` + Bestätigung zur Projektanlage über Org `egzzrfualpvizsuyisfn`, ggf. Kostenplan beachten).
-4. **Cloudflare-Freigabe & Secrets (Schritt 4.1, 4.3, 4.4):**
-   - Bestätigung, dass ich in Account `040dc1e474d6767988c15b7eb222452c` das Pages-Projekt `cryptominingdeals` sowie die beiden Cron-Worker `cryptominingdeals-oracle-cron` und `cryptominingdeals-vendor-scraper` (plus ggf. KV-Namespace für `SESSION`) erstellen und deployen darf.
-   - Bereitstellung von `COINGECKO_API_KEY`, `RESEND_API_KEY` (und ggf. `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET`) per sicherer Eingabe / Cloudflare-Dashboard; `ADMIN_PREVIEW_SECRET` und `IP_SALT` kann ich per `openssl rand -hex 32` direkt in Wrangler setzen.
+1. **Cloudflare Cron-Limit (`[code: 10072]` – höchster Betriebs-Blocker):**
+   - *Option A (empfohlen):* Cloudflare Workers Paid ($5/Monat) im Dashboard aktivieren und danach `npx wrangler deploy --config workers/oracle-cron/wrangler.jsonc` sowie `npx wrangler deploy --config workers/vendor-scraper/wrangler.jsonc` + Secrets ausführen.
+   - *Option B (kostenfrei):* Im Cloudflare-Account (`040dc1e474d6767988c15b7eb222452c`) 2 ungenutzte Cron-Trigger anderer Projekte entfernen, damit die beiden CryptoMiningDeals-Crons in das `5`-Trigger-Limit passen.
+   - *Option C (Workaround ohne Worker-Crons):* Zeitgesteuerten GitHub-Actions-Workflow (`.github/workflows/`) mit Repository-Secrets (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) anlegen, der `run-oracle-snapshot.ts` und `run-vendor-scraper.ts` zyklisch ausführt.
+2. **Zuständige Aufsichtsbehörde (`4` verbliebene `{{TODO_LEGAL}}`):** Konkrete Behördenbezeichnung für Zypern/DSGVO bzw. Gewerbeaufsicht nennen und vor Produktiv-Launch juristisch prüfen lassen.
+3. **Optionale API-Keys für Vollbetrieb:** `COINGECKO_API_KEY` (für stabile Rate-Limits), `RESEND_API_KEY` (für E-Mail-Zustellung im Händler-Portal).
+4. **GitHub-Sichtbarkeit prüfen:** `CryptoPioneer420/cryptominingdeals` ist laut API aktuell `public` (`private: false`). Falls das Repo privat bleiben soll, in GitHub Settings auf `Private` umstellen (einzelne Commits enthalten keine Secrets).
