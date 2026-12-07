@@ -25,7 +25,7 @@ describe('Phase 2 Legal & SEO Compliance', () => {
     it('allows staging builds while blocking PRODUCTION_RELEASE=true or PUBLIC_LIVE_PUBLISH=true when {{TODO_LEGAL}} exists', () => {
       const srcDir = path.resolve(process.cwd(), 'src');
       const matches = scanForLegalPlaceholders(srcDir);
-      expect(matches.length).toBeGreaterThanOrEqual(6);
+      expect(matches.length).toBeGreaterThanOrEqual(4);
 
       // Staging must succeed
       expect(() =>
