@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 
 export interface ProductTurntableShowcaseProps {
   imageUrl?: string;
@@ -18,8 +19,9 @@ const ProductTurntableShowcase: React.FC<ProductTurntableShowcaseProps> = ({
   lang = 'de',
 }) => {
   const isDe = lang === 'de';
-  const [autoRotate, setAutoRotate] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(false);
   const [manualAngle, setManualAngle] = useState(165);
+  const detailImageUrl = optimizeCloudinaryUrl(imageUrl, 800);
 
   const handleSliderChange = (nextDeg: number) => {
     setAutoRotate(false);
@@ -40,12 +42,16 @@ const ProductTurntableShowcase: React.FC<ProductTurntableShowcaseProps> = ({
 
       {/* Studio Pedestal */}
       <div className="turntable-stage relative w-full min-h-[265px] bg-[#F6F8F7] dark:bg-[#0B1118] border nordic-border rounded-xl flex flex-col items-center justify-center p-6 overflow-hidden">
-        {imageUrl ? (
+        {detailImageUrl ? (
           <>
             <img
-              src={imageUrl}
+              src={detailImageUrl}
               alt={minerName}
+              width={400}
+              height={240}
               loading="eager"
+              fetchPriority="high"
+              decoding="async"
               style={
                 autoRotate
                   ? undefined

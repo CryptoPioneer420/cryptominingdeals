@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServiceClient } from '@/lib/supabase';
 import { clearCatalogCaches } from '@/lib/catalog';
+import { assertSameOrigin } from '@/lib/security';
 
 export const prerender = false;
 
@@ -25,6 +26,9 @@ function jsonResponse(payload: Record<string, unknown>, status = 200): Response 
 }
 
 export const POST: APIRoute = async ({ request, locals }) => {
+  const csrf = assertSameOrigin(request);
+  if (!csrf.ok) return jsonResponse({ ok: false, error: csrf.reason }, 403);
+
   if (!locals?.isAdminPreview) {
     return jsonResponse({ ok: false, error: 'FORBIDDEN' }, 403);
   }

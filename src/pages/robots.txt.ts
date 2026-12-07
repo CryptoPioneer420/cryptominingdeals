@@ -1,10 +1,11 @@
 import type { APIRoute } from 'astro';
-import { PUBLIC_LIVE_PUBLISH } from '@/config/gates';
+import { isProductionRelease } from '@/config/gates';
 import { generateRobotsTxt } from '@/utils/sitemaps';
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = ({ site, locals }) => {
   const origin = site?.origin ?? 'https://cryptominingdeals.com';
-  const body = generateRobotsTxt(PUBLIC_LIVE_PUBLISH, origin);
+  const runtimeEnv = locals?.runtime?.env as Record<string, unknown> | undefined;
+  const body = generateRobotsTxt(isProductionRelease(runtimeEnv), origin);
 
   return new Response(body, {
     status: 200,

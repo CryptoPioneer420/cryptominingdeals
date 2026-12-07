@@ -485,7 +485,7 @@ async function main() {
     const { error: vendorErr } = await supabaseAdmin.from('merchant_accounts').upsert(
       validVendors.map((v) => ({
         company_name: v.vendor_name,
-        website: v.url,
+        company_website: v.url,
         trust_status: v.trust_status,
         badge_key: v.badge_key,
         evidence_urls: v.evidence_urls,

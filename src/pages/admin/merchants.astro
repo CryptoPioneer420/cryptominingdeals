@@ -1,0 +1,246 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { createSupabaseServiceClient } from '@/lib/supabase';
+
+export const prerender = false;
+
+const isAdminPreview = Boolean(Astro.locals?.isAdminPreview);
+
+let claims: any[] = [];
+let verifications: any[] = [];
+let recentSelfOffers: any[] = [];
+let vendors: any[] = [];
+
+if (!isAdminPreview) {
+  Astro.response.status = 403;
+} else {
+  const supabase = createSupabaseServiceClient(Astro.locals?.runtime?.env);
+  const [cRes, vRes, oRes, vendRes] = await Promise.all([
+    supabase
+      .from('merchant_claims')
+      .select('id, merchant_id, vendor_id, domain, method, status, verified_at, created_at')
+      .order('created_at', { ascending: false })
+      .limit(30),
+    supabase
+      .from('merchant_verifications')
+      .select('id, merchant_id, vendor_id, legal_entity_name, country, legal_representative, registration_number, registration_doc_name, status, submitted_at')
+      .order('submitted_at', { ascending: false })
+      .limit(30),
+    supabase
+      .from('vendor_offers')
+      .select('id, vendor_id, miner_id, price_amount, currency, source, is_active, scraped_at')
+      .in('source', ['manual', 'feed'])
+      .order('scraped_at', { ascending: false })
+      .limit(40),
+    supabase
+      .from('vendors')
+      .select('id, name, domain, status, verified_at')
+      .order('name'),
+  ]);
+  claims = cRes.data ?? [];
+  verifications = vRes.data ?? [];
+  recentSelfOffers = oRes.data ?? [];
+  vendors = vendRes.data ?? [];
+}
+---
+
+<BaseLayout
+  title={isAdminPreview ? 'Admin — Merchant Moderation' : '403 Forbidden'}
+  description="Internal admin moderation queue for claims, verifications, vendor pausing, and self-service offers."
+  lang="en"
+  noindex={true}
+>
+  {!isAdminPreview ? (
+    <section class="max-w-xl mx-auto my-12 p-6 rounded-2xl border border-rose-500/30 bg-rose-950/20 text-center space-y-3">
+      <p class="text-xs font-mono uppercase tracking-wider text-rose-400">403 — Access Denied</p>
+      <h1 class="text-2xl font-bold text-slate-100">Admin Preview Required</h1>
+      <p class="text-sm text-slate-400">
+        Merchant moderation endpoints are fail-closed without a valid admin preview session.
+      </p>
+    </section>
+  ) : (
+    <div class="space-y-8">
+      <h1 class="text-2xl font-bold text-slate-100 border-b border-slate-800 pb-4">
+        Admin — Merchant Claims, Verifications, Offers & Vendor Status
+      </h1>
+
+      <!-- Verifications -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-semibold text-slate-100">Entity Verifications ({verifications.length})</h2>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0E131F]">
+          <table class="w-full text-left border-collapse text-xs font-mono">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/70 text-slate-400 uppercase">
+                <th class="py-2.5 px-4">Company / Country</th>
+                <th class="py-2.5 px-4">Rep / Reg #</th>
+                <th class="py-2.5 px-4">Doc</th>
+                <th class="py-2.5 px-4">Status</th>
+                <th class="py-2.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70">
+              {verifications.map((v) => (
+                <tr>
+                  <td class="py-2.5 px-4 text-slate-100">{v.legal_entity_name} ({v.country})</td>
+                  <td class="py-2.5 px-4 text-slate-300">{v.legal_representative} · {v.registration_number}</td>
+                  <td class="py-2.5 px-4 text-slate-400">{v.registration_doc_name}</td>
+                  <td class="py-2.5 px-4 text-amber-300">{v.status}</td>
+                  <td class="py-2.5 px-4 text-right space-x-2">
+                    <button type="button" data-admin-action="approve_verification" data-verification-id={v.id} class="px-2.5 py-1 rounded bg-emerald-600 text-white cursor-pointer">
+                      Verify Vendor
+                    </button>
+                    <button type="button" data-admin-action="reject_verification" data-verification-id={v.id} class="px-2.5 py-1 rounded bg-rose-700 text-white cursor-pointer">
+                      Reject
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Claims -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-semibold text-slate-100">Domain Claims ({claims.length})</h2>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0E131F]">
+          <table class="w-full text-left border-collapse text-xs font-mono">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/70 text-slate-400 uppercase">
+                <th class="py-2.5 px-4">Vendor / Domain</th>
+                <th class="py-2.5 px-4">Method</th>
+                <th class="py-2.5 px-4">Status</th>
+                <th class="py-2.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70">
+              {claims.map((c) => (
+                <tr>
+                  <td class="py-2.5 px-4 text-slate-100">{c.vendor_id} ({c.domain})</td>
+                  <td class="py-2.5 px-4 text-slate-300">{c.method}</td>
+                  <td class="py-2.5 px-4 text-amber-300">{c.status}</td>
+                  <td class="py-2.5 px-4 text-right space-x-2">
+                    <button type="button" data-admin-action="approve_claim" data-claim-id={c.id} class="px-2.5 py-1 rounded bg-emerald-600 text-white cursor-pointer">
+                      Approve
+                    </button>
+                    <button type="button" data-admin-action="reject_claim" data-claim-id={c.id} class="px-2.5 py-1 rounded bg-rose-700 text-white cursor-pointer">
+                      Reject
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Self-Service Offers Moderation -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-semibold text-slate-100">Manual / Feed Offers Moderation ({recentSelfOffers.length})</h2>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0E131F]">
+          <table class="w-full text-left border-collapse text-xs font-mono">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/70 text-slate-400 uppercase">
+                <th class="py-2.5 px-4">Vendor</th>
+                <th class="py-2.5 px-4">Miner</th>
+                <th class="py-2.5 px-4">Price</th>
+                <th class="py-2.5 px-4">Source / Active</th>
+                <th class="py-2.5 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70">
+              {recentSelfOffers.map((o) => (
+                <tr>
+                  <td class="py-2.5 px-4 text-slate-100">{o.vendor_id}</td>
+                  <td class="py-2.5 px-4 text-slate-300">{o.miner_id}</td>
+                  <td class="py-2.5 px-4 text-emerald-300">{o.price_amount} {o.currency}</td>
+                  <td class="py-2.5 px-4 text-slate-300">{o.source} · active={String(o.is_active)}</td>
+                  <td class="py-2.5 px-4 text-right">
+                    <button
+                      type="button"
+                      data-admin-action="moderate_offer"
+                      data-offer-id={o.id}
+                      data-next-active={String(!o.is_active)}
+                      class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    >
+                      {o.is_active ? 'Disable' : 'Enable'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Vendor Pause / Status Controls -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-semibold text-slate-100">Vendors ({vendors.length})</h2>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0E131F]">
+          <table class="w-full text-left border-collapse text-xs font-mono">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/70 text-slate-400 uppercase">
+                <th class="py-2.5 px-4">Vendor</th>
+                <th class="py-2.5 px-4">Status / Verified At</th>
+                <th class="py-2.5 px-4 text-right">Pause / Restore</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70">
+              {vendors.map((v) => (
+                <tr>
+                  <td class="py-2.5 px-4 text-slate-100">{v.name} ({v.domain ?? 'no domain'})</td>
+                  <td class="py-2.5 px-4 text-slate-300">
+                    {v.status}{v.verified_at ? ` · ${String(v.verified_at).slice(0, 10)}` : ''}
+                  </td>
+                  <td class="py-2.5 px-4 text-right space-x-2">
+                    <button type="button" data-admin-action="set_vendor_status" data-vendor-id={v.id} data-status="paused" class="px-2 py-1 rounded bg-amber-700 text-white cursor-pointer">
+                      Pause
+                    </button>
+                    <button type="button" data-admin-action="set_vendor_status" data-vendor-id={v.id} data-status="listed" class="px-2 py-1 rounded bg-slate-700 text-white cursor-pointer">
+                      Set Listed
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  )}
+</BaseLayout>
+
+<script is:inline>
+  document.addEventListener('click', async (event) => {
+    const btn = event.target;
+    if (!(btn instanceof HTMLButtonElement)) return;
+    const action = btn.dataset.adminAction;
+    if (!action) return;
+
+    btn.disabled = true;
+    const payload = { action };
+    if (btn.dataset.claimId) payload.claimId = btn.dataset.claimId;
+    if (btn.dataset.verificationId) payload.verificationId = btn.dataset.verificationId;
+    if (btn.dataset.offerId) {
+      payload.offerId = btn.dataset.offerId;
+      payload.isActive = btn.dataset.nextActive === 'true';
+    }
+    if (btn.dataset.vendorId) {
+      payload.vendorId = btn.dataset.vendorId;
+      payload.status = btn.dataset.status;
+    }
+
+    const res = await fetch('/api/admin/merchants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const out = await res.json();
+    if (!res.ok || !out.ok) {
+      alert(out.error || 'Action failed');
+      btn.disabled = false;
+      return;
+    }
+    window.location.reload();
+  });
+</script>

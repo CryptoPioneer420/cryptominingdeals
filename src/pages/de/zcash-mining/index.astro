@@ -1,0 +1,335 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Breadcrumbs from '@/components/astro/Breadcrumbs.astro';
+import Calculator from '@/components/islands/Calculator';
+import ProvenanceFooter from '@/components/islands/ProvenanceFooter';
+import {
+  getAllCatalogMiners,
+  getLatestOracleSnapshot,
+  getOffersForMiner,
+  evaluateMinerSnapshotProfitability,
+} from '@/lib/catalog';
+import {
+  DEFAULT_ELECTRICITY_COST_USD,
+  DEFAULT_POOL_FEE_PCT,
+} from '@/core/profitability';
+import { buildBreadcrumbListJsonLd, buildFaqPageJsonLd } from '@/utils/schemaOrg';
+import { getZcashFaqEntries } from '@/lib/zcashFaq';
+import type { AppSettings, Miner } from '@/types';
+import type { OfferWithMonetization } from '@/data/uiTrustBadges';
+
+export const prerender = false;
+
+const runtimeEnv = Astro.locals?.runtime?.env;
+const [allMiners, oracleSnapshot] = await Promise.all([
+  getAllCatalogMiners(runtimeEnv),
+  getLatestOracleSnapshot(runtimeEnv),
+]);
+
+const equihashMiners: Miner[] = allMiners
+  .filter((m) => m.algorithm.toLowerCase() === 'equihash')
+  .sort((a, b) => (b.hashrateBase ?? b.hashrate) - (a.hashrateBase ?? a.hashrate));
+
+const featuredZ15Pro =
+  equihashMiners.find((m) => m.id === 'bitmain-antminer-z15-pro') ?? equihashMiners[0];
+
+const defaultSettingsDe: AppSettings = {
+  electricityCost: DEFAULT_ELECTRICITY_COST_USD,
+  currency: 'USD',
+  language: 'de',
+  theme: 'dark',
+  poolFee: DEFAULT_POOL_FEE_PCT,
+};
+
+const modelRows = equihashMiners.map((miner) => {
+  const profit = evaluateMinerSnapshotProfitability(
+    miner,
+    oracleSnapshot,
+    defaultSettingsDe.electricityCost,
+    defaultSettingsDe.currency,
+    defaultSettingsDe.poolFee ?? DEFAULT_POOL_FEE_PCT
+  );
+  const brand = (miner.brand_slug || miner.manufacturer.toLowerCase().replace(/[^a-z0-9]+/g, '-')).toLowerCase();
+  const slug = (miner.model_slug || miner.id).toLowerCase();
+  return {
+    miner,
+    profit,
+    detailUrl: `/de/miners/${brand}/${slug}`,
+  };
+});
+
+const offerBatches = await Promise.all(
+  equihashMiners.map(async (miner) => {
+    const offers = await getOffersForMiner(miner, runtimeEnv);
+    return offers.map((offer) => ({ miner, offer }));
+  })
+);
+const liveEquihashOffers: Array<{ miner: Miner; offer: OfferWithMonetization }> = offerBatches
+  .flat()
+  .sort((a, b) => (a.offer.price ?? Infinity) - (b.offer.price ?? Infinity));
+
+const { entries: faqEntries } = getZcashFaqEntries('de');
+const siteOrigin = Astro.site?.origin ?? 'https://cryptominingdeals.com';
+const canonicalUrl = `${siteOrigin}/de/zcash-mining`;
+
+const breadcrumbItems = [
+  { label: 'Katalog', href: '/de' },
+  { label: 'Zcash-Mining (Equihash)' },
+];
+const breadcrumbJsonLd = buildBreadcrumbListJsonLd(breadcrumbItems, siteOrigin, canonicalUrl);
+const faqJsonLd = buildFaqPageJsonLd(faqEntries);
+const combinedJsonLd = faqJsonLd ? [breadcrumbJsonLd, faqJsonLd] : breadcrumbJsonLd;
+
+const zecPrice = oracleSnapshot?.zec?.priceUsd ?? null;
+const zecDiff = oracleSnapshot?.zec?.difficulty ?? null;
+const zecReward = oracleSnapshot?.zec?.blockReward ?? null;
+const zecHeight = oracleSnapshot?.zec?.blockHeight ?? null;
+---
+
+<BaseLayout
+  title="Zcash-Mining (Equihash) — Live-Rentabilitätsrechner, ASIC-Modelle & Händlerangebote | CryptoMiningDeals"
+  description="Echtzeit-Rechner für Zcash (ZEC / Equihash), verifizierte kSol/s-ASIC-Modelle, geprüfte Live-Händlerangebote und technische FAQ."
+  lang="de"
+  canonicalUrl={canonicalUrl}
+  alternatePathEn="/zcash-mining"
+  alternatePathDe="/de/zcash-mining"
+  jsonLd={combinedJsonLd}
+>
+  <article class="space-y-8">
+    <Breadcrumbs items={breadcrumbItems} />
+
+    <!-- Hero Summary Strip -->
+    <section class="bg-[#111827] rounded-2xl border border-slate-800/80 p-6 lg:p-8 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="px-2.5 py-1 rounded text-xs font-mono uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            ZEC · Equihash (n=200, k=9)
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-bold text-slate-100 mt-3">
+            Zcash-Mining-Hub (Equihash)
+          </h1>
+          <p class="text-sm text-slate-400 mt-1 max-w-3xl">
+            Live-Rentabilität für Equihash-ASICs (kSol/s) auf Basis gegengeprüfter CoinGecko + Kraken ZEC-Kurse sowie Blockchair + 2Miners Netzwerk-Difficulty inklusive Funding-Abzug.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+        <div class="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3.5">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">
+            ZEC Spot-Preis
+          </span>
+          <span class="text-lg font-mono tabular-nums font-bold text-amber-300 mt-1 block">
+            {zecPrice !== null ? `$${zecPrice.toFixed(2)}` : 'Daten nicht verfügbar'}
+          </span>
+        </div>
+        <div class="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3.5">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">
+            Equihash Difficulty
+          </span>
+          <span class="text-lg font-mono tabular-nums font-bold text-slate-100 mt-1 block">
+            {zecDiff !== null ? `${(zecDiff / 1e6).toFixed(2)} M` : 'Daten nicht verfügbar'}
+          </span>
+        </div>
+        <div class="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3.5">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">
+            Miner-Block-Belohnung
+          </span>
+          <span class="text-lg font-mono tabular-nums font-bold text-emerald-400 mt-1 block">
+            {zecReward !== null ? `${zecReward.toFixed(4)} ZEC` : 'Daten nicht verfügbar'}
+          </span>
+        </div>
+        <div class="bg-[#0B0F17] border border-slate-800/90 rounded-xl p-3.5">
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">
+            Blockhöhe
+          </span>
+          <span class="text-lg font-mono tabular-nums font-bold text-slate-100 mt-1 block">
+            {zecHeight !== null ? `#${zecHeight.toLocaleString('de-DE')}` : 'Daten nicht verfügbar'}
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pre-selected Equihash Calculator -->
+    {featuredZ15Pro && (
+      <section class="space-y-3">
+        <h2 class="text-xl font-bold text-slate-100">
+          Equihash-Rentabilitätsrechner ({featuredZ15Pro.name})
+        </h2>
+        <Calculator
+          client:idle
+          settings={defaultSettingsDe}
+          initialMiner={featuredZ15Pro}
+          oracleSnapshot={oracleSnapshot}
+        />
+      </section>
+    )}
+
+    <!-- Equihash Catalog Models with Live Profit -->
+    <section class="bg-[#111827] rounded-2xl border border-slate-800/80 overflow-hidden">
+      <div class="p-6 border-b border-slate-800">
+        <h2 class="text-xl font-bold text-slate-100">
+          Zcash (Equihash) ASIC-Modelle im Katalog ({modelRows.length} Geräte)
+        </h2>
+        <p class="text-xs font-mono text-slate-400 mt-1">
+          Basis: ${defaultSettingsDe.electricityCost.toFixed(2)}/kWh USD · {defaultSettingsDe.poolFee}% Pool-Gebühr · stationärer Snapshot
+        </p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-[#0B0F17] text-slate-400 text-xs font-mono uppercase border-b border-slate-800">
+              <th class="py-3 px-4">Modell</th>
+              <th class="py-3 px-4 text-right">Hashrate</th>
+              <th class="py-3 px-4 text-right">Leistung</th>
+              <th class="py-3 px-4 text-right">ZEC / Tag</th>
+              <th class="py-3 px-4 text-right">Netto / Tag</th>
+              <th class="py-3 px-4 text-right">Break-even</th>
+              <th class="py-3 px-4 text-right">Preis</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/70">
+            {modelRows.map(({ miner, profit, detailUrl }) => (
+              <tr class="hover:bg-slate-900/50 transition-colors">
+                <td class="py-3.5 px-4">
+                  <a href={detailUrl} class="flex items-center gap-3 group">
+                    {miner.imageUrl ? (
+                      <img
+                        src={miner.imageUrl}
+                        alt={miner.name}
+                        width={40}
+                        height={40}
+                        loading="lazy"
+                        decoding="async"
+                        class="w-10 h-10 object-contain rounded bg-[#0B0F17] border border-slate-800 p-1 flex-shrink-0"
+                      />
+                    ) : (
+                      <span class="w-10 h-10 rounded bg-[#0B0F17] border border-slate-800 flex items-center justify-center text-[10px] font-mono text-slate-500">
+                        ZEC
+                      </span>
+                    )}
+                    <div>
+                      <div class="font-semibold text-slate-100 group-hover:text-emerald-400 transition-colors">
+                        {miner.name}
+                      </div>
+                      <div class="text-xs font-mono text-slate-400">{miner.manufacturer}</div>
+                    </div>
+                  </a>
+                </td>
+                <td class="py-3.5 px-4 text-right font-mono tabular-nums text-slate-200">
+                  {miner.hashrate} {miner.hashrateUnit}
+                </td>
+                <td class="py-3.5 px-4 text-right font-mono tabular-nums text-slate-300">
+                  {miner.power.toLocaleString('de-DE')} W
+                </td>
+                <td class="py-3.5 px-4 text-right font-mono tabular-nums text-amber-300">
+                  {profit.status === 'ok' && profit.coinsPerDay.ZEC !== undefined
+                    ? `${profit.coinsPerDay.ZEC.toFixed(5)} ZEC`
+                    : 'Daten nicht verfügbar'}
+                </td>
+                <td
+                  class={`py-3.5 px-4 text-right font-mono tabular-nums font-bold ${
+                    profit.status === 'ok' && (profit.netProfitPerDay ?? 0) >= 0
+                      ? 'text-emerald-400'
+                      : 'text-rose-400'
+                  }`}
+                >
+                  {profit.status === 'ok' && profit.netProfitPerDay !== null
+                    ? `$${profit.netProfitPerDay.toFixed(2)}`
+                    : 'Daten nicht verfügbar'}
+                </td>
+                <td class="py-3.5 px-4 text-right font-mono tabular-nums text-slate-300">
+                  {profit.status === 'ok' && profit.breakEvenElectricityUsdPerKwh !== null
+                    ? `$${profit.breakEvenElectricityUsdPerKwh.toFixed(3)}/kWh`
+                    : '—'}
+                </td>
+                <td class="py-3.5 px-4 text-right font-mono tabular-nums text-slate-200">
+                  {miner.price > 0 ? `ab $${miner.price.toLocaleString('en-US')}` : 'Auf Anfrage'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Live Merchant Offers from vendor_offers -->
+    <section class="bg-[#111827] rounded-2xl border border-slate-800/80 p-6 space-y-4">
+      <div>
+        <h2 class="text-xl font-bold text-slate-100">
+          Aktive Händlerangebote für Zcash-Miner ({liveEquihashOffers.length})
+        </h2>
+        <p class="text-xs text-slate-400 mt-1">
+          Ausschließlich aus <code class="text-slate-200">vendor_offers</code> mit Zeitstempel und Lagerstatus. Nicht verifizierte Händler sind entsprechend gekennzeichnet.
+        </p>
+      </div>
+
+      {liveEquihashOffers.length === 0 ? (
+        <div class="p-4 rounded-xl bg-[#0B0F17] border border-slate-800 text-sm text-slate-400 font-mono">
+          Aktuell keine frischen Equihash-Angebote (&lt; 48 h) vorhanden. Details siehe einzelne Produktseiten.
+        </div>
+      ) : (
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {liveEquihashOffers.map(({ miner, offer }) => (
+            <div class="p-4 rounded-xl bg-[#0B0F17] border border-slate-800 flex items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="font-semibold text-slate-100 text-sm">{miner.name}</div>
+                <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
+                  <span class="text-slate-200">{offer.vendorName}</span>
+                  <span>·</span>
+                  <span>{offer.vendor_status === 'verified' ? 'von uns verifiziert' : 'nicht verifiziert'}</span>
+                  <span>·</span>
+                  <span>{offer.stock ?? 'unknown'}</span>
+                </div>
+                {offer.scraped_at && (
+                  <div class="text-[11px] font-mono text-slate-500">
+                    Stand: {new Date(offer.scraped_at).toISOString().slice(0, 16).replace('T', ' ')} UTC
+                  </div>
+                )}
+              </div>
+              <div class="text-right space-y-1.5 flex-shrink-0">
+                <div class="font-mono tabular-nums font-bold text-slate-100">
+                  {offer.price !== null ? `${offer.price.toLocaleString('en-US')} ${offer.currency}` : 'Preis auf Anfrage'}
+                </div>
+                <a
+                  href={`/go/${encodeURIComponent(offer.id)}`}
+                  target="_blank"
+                  rel="nofollow noopener"
+                  class="inline-block px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-semibold"
+                >
+                  Zum Angebot →
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+
+    <!-- FAQ Section (FAQPage Schema) -->
+    <section class="bg-[#111827] rounded-2xl border border-slate-800/80 p-6 space-y-4">
+      <h2 class="text-xl font-bold text-slate-100">Häufige Fragen zum Zcash-Mining (FAQ)</h2>
+      <div class="space-y-3">
+        {faqEntries.map((item) => (
+          <details class="rounded-xl bg-[#0B0F17] border border-slate-800 p-4 group">
+            <summary class="cursor-pointer font-semibold text-slate-100 text-sm">
+              {item.question}
+            </summary>
+            <p class="mt-2.5 text-sm text-slate-300 leading-relaxed">{item.answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <ProvenanceFooter
+      client:visible
+      lang="de"
+      source="CoinGecko + Kraken + Blockchair + 2Miners + Frankfurter ECB"
+      fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}
+      sourceUpdatedAtIso={oracleSnapshot?.sourceUpdatedAtIso ?? null}
+      blockHeight={zecHeight}
+      snapshotId={oracleSnapshot?.snapshotId ?? null}
+      initialStatus={oracleSnapshot?.zec?.difficulty ? 'fresh' : 'offline'}
+    />
+  </article>
+</BaseLayout>

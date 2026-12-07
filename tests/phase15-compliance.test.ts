@@ -441,13 +441,16 @@ describe('Phase 1.5 Compliance Suite — Gates, F04, F03, Solo-Poisson, Altcoin 
     });
   });
 
-  describe('5. Altcoin Profit Lane Gate Tests (WIDE_SEMANTICS_GATE = FAIL_BLOCKED)', () => {
-    it('blocks ALEO, ZEC, XMR, and ALPH on isProfitLaneEnabled and produces null Net, Break-Even, and ROI', () => {
-      for (const coin of ['ALEO', 'ZEC', 'XMR', 'ALPH'] as const) {
+  describe('5. Altcoin Profit Lane Gate Tests (WIDE_SEMANTICS_GATE = FAIL_BLOCKED except Phase 6 Equihash/ZEC)', () => {
+    it('blocks ALEO, XMR, and ALPH on isProfitLaneEnabled while enabling ZEC/Equihash cleanly', () => {
+      expect(isProfitLaneEnabled('ZEC')).toBe(true);
+      expect(isAlgorithmProfitLaneEnabled('Equihash')).toBe(true);
+
+      for (const coin of ['ALEO', 'XMR', 'ALPH'] as const) {
         expect(isProfitLaneEnabled(coin)).toBe(false);
       }
 
-      for (const algo of ['zkSNARK', 'Equihash', 'RandomX', 'Blake3']) {
+      for (const algo of ['zkSNARK', 'RandomX', 'Blake3']) {
         expect(isAlgorithmProfitLaneEnabled(algo)).toBe(false);
         const prof = calculateProfitability({
           algorithm: algo,

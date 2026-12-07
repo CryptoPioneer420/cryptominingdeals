@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import {
-  PUBLIC_LIVE_PUBLISH,
+  isProductionRelease,
   ADMIN_PREVIEW_COOKIE_NAME,
   ADMIN_PREVIEW_COOKIE_MAX_AGE_SEC,
   evaluateAdminPreviewRequest,
@@ -64,8 +64,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
 
-  // Even in Admin-Preview mode, X-Robots-Tag: noindex, nofollow remains 100% active while PUBLIC_LIVE_PUBLISH is false!
-  if (!PUBLIC_LIVE_PUBLISH || previewEval.isAdminPreview) {
+  const isProdRelease = isProductionRelease(runtimeEnv);
+  const pathname = context.url.pathname;
+  const isPrivateRoute =
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/merchant') ||
+    pathname.startsWith('/go/') ||
+    pathname.startsWith('/api/');
+
+  // Keep X-Robots-Tag strict on staging (PRODUCTION_RELEASE=false), admin preview, and private endpoints
+  if (!isProdRelease || previewEval.isAdminPreview || isPrivateRoute) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
 

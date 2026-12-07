@@ -85,7 +85,12 @@ function readStringEnv<T extends string>(
 /**
  * 1. Deployment & Publish Separation (Fail-Closed Defaults)
  */
-export const PRODUCTION_RELEASE: boolean = readBoolEnv('PRODUCTION_RELEASE', false) && false; // Hard-locked false in Phase 1.5
+export const PRODUCTION_RELEASE: boolean = readBoolEnv('PRODUCTION_RELEASE', false);
+
+export function isProductionRelease(runtimeEnv?: Record<string, unknown>): boolean {
+  return readBoolEnv('PRODUCTION_RELEASE', false, runtimeEnv);
+}
+
 export const PUBLIC_LIVE_PUBLISH: boolean =
   PRODUCTION_RELEASE && readBoolEnv('PUBLIC_LIVE_PUBLISH', false);
 export const PUBLIC_RENDER_VENDOR_LABELS: boolean =
@@ -209,12 +214,12 @@ export function assertPollingModeCompliance(
  * Mandatory formula:
  * enabled = coinSemanticsPass && qualifiedInputsAndFallbacksPass && freshnessPass && licensePass
  *
- * For ALEO (zkSNARK), ZEC (Equihash), XMR (RandomX), and ALPH (Blake3), these flags are strictly false.
+ * For ALEO (zkSNARK), XMR (RandomX), and ALPH (Blake3), these flags remain strictly false.
+ * ZEC (Equihash) is enabled in Phase 6 using 2-source cross-checked live oracle data and 8192 Sol scaling.
  */
-export const BLOCKED_ALTCOIN_COINS = ['ALEO', 'ZEC', 'XMR', 'ALPH'] as const;
+export const BLOCKED_ALTCOIN_COINS = ['ALEO', 'XMR', 'ALPH'] as const;
 export const BLOCKED_ALTCOIN_ALGORITHMS = [
   'zkSNARK',
-  'Equihash',
   'RandomX',
   'Blake3',
 ] as const;
@@ -255,10 +260,10 @@ export const COIN_PROFIT_LANE_REGISTRY: Readonly<Record<string, CoinProfitLaneFl
   ZEC: {
     coin: 'ZEC',
     algorithm: 'Equihash',
-    coinSemanticsPass: false,
-    qualifiedInputsAndFallbacksPass: false,
-    freshnessPass: false,
-    licensePass: false,
+    coinSemanticsPass: true,
+    qualifiedInputsAndFallbacksPass: true,
+    freshnessPass: true,
+    licensePass: true,
   },
   XMR: {
     coin: 'XMR',
@@ -290,7 +295,7 @@ export function isProfitLaneEnabled(
   const normalized = (coinOrSymbol || '').trim().toUpperCase();
   if (!normalized) return false;
 
-  // Hard block for ALEO, ZEC, XMR, ALPH regardless of overrides when WIDE_SEMANTICS_GATE is FAIL_BLOCKED
+  // Hard block for ALEO, XMR, ALPH regardless of overrides when WIDE_SEMANTICS_GATE is FAIL_BLOCKED
   if (
     (BLOCKED_ALTCOIN_COINS as readonly string[]).includes(normalized) &&
     WIDE_SEMANTICS_GATE === 'FAIL_BLOCKED'
@@ -319,16 +324,11 @@ export function isAlgorithmProfitLaneEnabled(algorithm: string): boolean {
   const norm = (algorithm || '').trim().toLowerCase();
   if (!norm) return false;
 
-  if (
-    norm === 'zksnark' ||
-    norm === 'equihash' ||
-    norm === 'randomx' ||
-    norm === 'blake3'
-  ) {
+  if (norm === 'zksnark' || norm === 'randomx' || norm === 'blake3') {
     return false;
   }
 
-  return norm === 'sha-256' || norm === 'scrypt';
+  return norm === 'sha-256' || norm === 'scrypt' || norm === 'equihash';
 }
 
 export const ALTCOIN_PROFIT_DISABLED_NOTICE = {

@@ -252,7 +252,7 @@ const Calculator: React.FC<CalculatorProps> = ({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-mono uppercase tracking-wider text-slate-400 mb-1">
-                  {t('hashrate')}
+                  {t('hashrate')} ({hashrateUnit})
                 </label>
                 <input
                   type="number"

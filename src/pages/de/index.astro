@@ -84,7 +84,7 @@ const defaultSettingsDe: AppSettings = {
 
     <!-- Hauptkatalog (Variant-3-Design) -->
     <MinerList
-      client:load
+      client:idle
       settings={defaultSettingsDe}
       catalogMiners={allCatalogMiners}
       oracleSnapshot={oracleSnapshot}
@@ -146,7 +146,7 @@ const defaultSettingsDe: AppSettings = {
     </div>
 
     <ProvenanceFooter
-      client:load
+      client:visible
       lang="de"
       source="mempool.space + litecoinspace + BlockCypher + CoinGecko + Frankfurter EZB"
       fetchedAtIso={oracleSnapshot?.fetchedAtIso ?? null}

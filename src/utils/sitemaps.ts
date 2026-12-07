@@ -2,7 +2,13 @@ import {
   getAllCatalogMiners,
   getLatestOracleSnapshot,
   getSoloMiningDevices,
+  evaluateMinerSnapshotProfitability,
 } from '@/lib/catalog';
+import { isAlgorithmProfitLaneEnabled } from '@/config/gates';
+import {
+  DEFAULT_ELECTRICITY_COST_USD,
+  DEFAULT_POOL_FEE_PCT,
+} from '@/core/profitability';
 
 const DEFAULT_ORIGIN = 'https://cryptominingdeals.com';
 
@@ -32,6 +38,10 @@ export function generateRobotsTxt(
   return [
     'User-agent: *',
     'Allow: /',
+    'Disallow: /admin/',
+    'Disallow: /merchant/',
+    'Disallow: /go/',
+    'Disallow: /api/',
     'Disallow: /*?sort=',
     'Disallow: /*?admin_preview=',
     '',
@@ -117,6 +127,7 @@ export async function generateSitemapHubsXml(
     renderBilingualUrlPair(origin, '/investment-calculator', '0.9', 'daily'),
     renderBilingualUrlPair(origin, '/hosting', '0.9', 'daily'),
     renderBilingualUrlPair(origin, '/solo-mining', '0.9', 'daily'),
+    renderBilingualUrlPair(origin, '/zcash-mining', '0.9', 'daily'),
     renderBilingualUrlPair(origin, '/imprint', '0.5', 'monthly', '/de/impressum'),
     renderBilingualUrlPair(origin, '/privacy', '0.5', 'monthly', '/de/datenschutz'),
     renderBilingualUrlPair(
@@ -148,9 +159,36 @@ export async function generateSitemapModelsXml(
   runtimeEnv?: Record<string, unknown>
 ): Promise<string> {
   const origin = normalizeOrigin(siteOrigin);
-  const miners = await getAllCatalogMiners(runtimeEnv);
+  const [miners, oracleSnapshot] = await Promise.all([
+    getAllCatalogMiners(runtimeEnv),
+    getLatestOracleSnapshot(runtimeEnv),
+  ]);
 
-  const blocks = miners.map((miner) => {
+  // Scope b (Phase 4): Only index models in sitemap that have both a valid datasheet
+  // AND an active calculator result (models without vendor offers remain included without Product JSON-LD).
+  const indexableMiners = miners.filter((miner) => {
+    const hasDatasheet =
+      typeof miner.hashrate === 'number' &&
+      Number.isFinite(miner.hashrate) &&
+      miner.hashrate > 0 &&
+      typeof miner.power === 'number' &&
+      Number.isFinite(miner.power) &&
+      miner.power > 0 &&
+      Boolean(miner.algorithm?.trim());
+    if (!hasDatasheet) return false;
+    if (!isAlgorithmProfitLaneEnabled(miner.algorithm)) return false;
+    if (!oracleSnapshot) return true;
+    const evalResult = evaluateMinerSnapshotProfitability(
+      miner,
+      oracleSnapshot,
+      DEFAULT_ELECTRICITY_COST_USD,
+      'USD',
+      DEFAULT_POOL_FEE_PCT
+    );
+    return evalResult.status === 'ok';
+  });
+
+  const blocks = indexableMiners.map((miner) => {
     const brand = (miner.brand_slug || 'unknown').toLowerCase();
     const slug = (miner.model_slug || miner.id).toLowerCase();
     return renderBilingualUrlPair(origin, `/miners/${brand}/${slug}`, '0.8', 'daily');
